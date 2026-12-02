@@ -3,12 +3,27 @@ import { isCompact } from "./compact";
 
 const ONBOARDED_KEY = "shapeshift-onboarded";
 
-function needsOnboarding() {
+function firstVisit() {
     if (typeof window === "undefined" || new URL(location.href).searchParams.has("room")) return false;
     try {
         return !localStorage.getItem(ONBOARDED_KEY);
     } catch {
         return false;
+    }
+}
+
+// Someone who hasn't been here before. The welcome tour doesn't open by
+// itself: the get-started card offers it, so the first screen is something
+// to do rather than something to read.
+export const NEW_HERE = firstVisit();
+
+// Remembers that this browser has seen the editor, so the welcome extras
+// (the tour offer, the first-steps checklist) are for the first visit only.
+export function markOnboarded() {
+    try {
+        localStorage.setItem(ONBOARDED_KEY, "1");
+    } catch {
+        // Storage is optional.
     }
 }
 
@@ -40,7 +55,7 @@ export const useUI = create<UIState>()((set) => ({
     sceneOpen: false,
     showChat: !isCompact() && typeof window !== "undefined" && window.innerWidth >= 1400,
     showSettings: false,
-    showOnboarding: needsOnboarding(),
+    showOnboarding: false,
     showTemplates: false,
     showFeedback: false,
     showHistory: false,
@@ -51,13 +66,7 @@ export const useUI = create<UIState>()((set) => ({
     setShowTemplates: (showTemplates) => set({ showTemplates }),
     setShowFeedback: (showFeedback) => set({ showFeedback }),
     setShowOnboarding: (showOnboarding) => {
-        if (!showOnboarding) {
-            try {
-                localStorage.setItem(ONBOARDED_KEY, "1");
-            } catch {
-                // Storage is optional.
-            }
-        }
+        if (!showOnboarding) markOnboarded();
         set({ showOnboarding });
     },
 }));

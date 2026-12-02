@@ -3,10 +3,10 @@ import styled from "styled-components";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { rise } from "../ui/motion";
-import { Cube, Hand, Shapes, Sparkle, X } from "@phosphor-icons/react";
+import { Cube, Hand, Play, Shapes, Sparkle, X } from "@phosphor-icons/react";
 import { useScene } from "../scene/store";
 import { useHands, warmUpHands } from "../hands/tracker";
-import { useUI } from "../ui/store";
+import { NEW_HERE, markOnboarded, useUI } from "../ui/store";
 import { COMPACT } from "../ui/compact";
 import { IconButton } from "./ui";
 import { askAssistant } from "../assistant/ask";
@@ -106,14 +106,41 @@ const Options = styled.div`
     }
 `;
 
+const Tour = styled.button`
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    margin-top: 10px;
+    padding: 6px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--text-muted);
+    font-size: 12px;
+
+    &:hover {
+        color: var(--text);
+        background: var(--surface-hover);
+    }
+`;
+
 const PROMPT = "Build a snowman with a hat and a carrot nose";
 
 // Shown on an empty scene so the first minute starts with a win instead of a
-// blank canvas. It goes away once there's anything in the scene.
+// blank canvas. It goes away once there's anything in the scene. On a first
+// visit it also offers the welcome tour, which otherwise lives in Settings.
 export function StartCard() {
     const empty = useScene((s) => s.doc.objects.length === 0 && s.doc.lights.length === 0);
     const [dismissed, setDismissed] = useState(false);
     const show = empty && !dismissed;
+
+    // Using or hiding the card counts as having been here.
+    const did = (what: () => void) => () => {
+        markOnboarded();
+        what();
+    };
 
     async function ask() {
         setDismissed(true);
@@ -125,12 +152,12 @@ export function StartCard() {
             {show && (
                 <Spot key="start">
                     <Card {...rise} role="region" aria-label="Get started">
-                        <Close title="Hide" onClick={() => setDismissed(true)}>
+                        <Close title="Hide" onClick={did(() => setDismissed(true))}>
                             <X size={16} />
                         </Close>
                         <h2>Let's make something</h2>
                         <p>Describe it, start from a template, or build it shape by shape.</p>
-                        <Try onClick={() => void ask()}>
+                        <Try onClick={did(() => void ask())}>
                             <Sparkle size={20} weight="fill" />
                             <span>
                                 Try saying “build a snowman”
@@ -138,19 +165,25 @@ export function StartCard() {
                             </span>
                         </Try>
                         <Options>
-                            <button onClick={() => useUI.getState().setShowTemplates(true)}>
+                            <button onClick={did(() => useUI.getState().setShowTemplates(true))}>
                                 <Shapes size={20} />
                                 Templates
                             </button>
-                            <button onClick={() => useScene.getState().run({ type: "add", primitive: "box" })}>
+                            <button onClick={did(() => useScene.getState().run({ type: "add", primitive: "box" }))}>
                                 <Cube size={20} />
                                 Add a box
                             </button>
-                            <button onClick={() => void useHands.getState().setEnabled(true)} onPointerEnter={() => void warmUpHands()}>
+                            <button onClick={did(() => void useHands.getState().setEnabled(true))} onPointerEnter={() => void warmUpHands()}>
                                 <Hand size={20} />
                                 Use your hands
                             </button>
                         </Options>
+                        {NEW_HERE && (
+                            <Tour type="button" onClick={() => useUI.getState().setShowOnboarding(true)}>
+                                <Play size={12} weight="fill" />
+                                New here? See how it works
+                            </Tour>
+                        )}
                     </Card>
                 </Spot>
             )}
