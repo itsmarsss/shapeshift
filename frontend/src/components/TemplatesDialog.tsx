@@ -16,7 +16,8 @@ const Note = styled.p`
 
 const Grid = styled.div`
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    // Two across on a phone, so the list is a glance rather than a scroll.
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
     gap: 12px;
 `;
 
