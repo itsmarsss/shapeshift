@@ -138,13 +138,15 @@ const Head = styled.div`
 
 const Hint = styled.div`
     position: absolute;
-    // Above the time labels along the bottom.
+    // Above the time labels along the bottom, and never spilling onto them.
     inset: 0 12px 20px;
-    line-height: 1.3;
     display: flex;
     align-items: center;
     color: var(--text-faint);
     font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     pointer-events: none;
 `;
 
@@ -294,7 +296,9 @@ export function Timeline() {
                         <Head style={{ left: pct(time) }} />
                         {recordNote && <Hint role="status">{recordNote}</Hint>}
                         {!recordNote && !animation.tracks.length && (
-                            <Hint>Pick a shape and press Keyframe, then move the playhead and move the shape. Or ask the assistant to “make it spin”.</Hint>
+                            <Hint title="Select a shape and press Keyframe. Move the playhead, move the shape, press Keyframe again. Or ask the assistant to “make it spin”.">
+                                Select a shape and press Keyframe to start.
+                            </Hint>
                         )}
                     </Track>
                     <Side>

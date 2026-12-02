@@ -11,6 +11,7 @@ test('people in a live room can chat with each other', async ({ browser }) => {
   const host = await person(browser)
   await openEditor(host)
   await host.getByTitle('Share a live link to this scene').click()
+  await host.getByRole('button', { name: 'Start a live room' }).click()
   await expect(host).toHaveURL(/room=/)
   await expect(host.getByTitle('Chat with people in this room')).toBeVisible()
 

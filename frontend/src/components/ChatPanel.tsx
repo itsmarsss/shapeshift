@@ -94,7 +94,7 @@ const Scroll = styled.div`
 `;
 
 const Empty = styled.div`
-    margin: auto 0 0;
+    margin: auto 0;
     display: flex;
     flex-direction: column;
     gap: 14px;
