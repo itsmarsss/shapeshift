@@ -102,10 +102,10 @@ export function HoleToggle({ objects }: { objects: SceneObject[] }) {
     const holes = objects.filter((o) => o.hole).length;
     return (
         <Segmented role="radiogroup" aria-label="Solid or hole">
-            <Segment role="radio" aria-checked={holes === 0} $active={holes === 0} onClick={() => setSelectionHole(false)}>
+            <Segment role="radio" aria-checked={holes === 0} $active={holes === 0} onClick={() => setSelectionHole(false)} title="A normal shape">
                 Solid
             </Segment>
-            <Segment role="radio" aria-checked={holes === objects.length} $active={holes === objects.length} onClick={() => setSelectionHole(true)}>
+            <Segment role="radio" aria-checked={holes === objects.length} $active={holes === objects.length} onClick={() => setSelectionHole(true)} title="Cuts its shape out of whatever it overlaps: a window in a wall, a tunnel through a hill">
                 Hole
             </Segment>
         </Segmented>
