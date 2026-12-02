@@ -2,10 +2,11 @@ import { COMPACT } from "../ui/compact";
 import { spin } from "../ui/keyframes";
 import { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
-import { CameraSlash, CircleNotch, Play, Record, Stop } from "@phosphor-icons/react";
-import { download } from "../scene/io";
-import { live, recording, replay, useHands, type Recording } from "./tracker";
-import { IconButton, TextButton } from "../components/ui";
+import { CameraSlash, CircleNotch } from "@phosphor-icons/react";
+import { live, useHands } from "./tracker";
+import { TextButton } from "../components/ui";
+import { HandDiagnostics } from "./HandDiagnostics";
+import { MARGIN } from "./gestures";
 import { useDraggable } from "../ui/hooks";
 import { useSettings } from "../settings/store";
 
@@ -78,6 +79,10 @@ const Bar = styled.div`
         align-items: center;
         gap: 5px;
     }
+    .buttons {
+        display: inline-flex;
+        gap: 6px;
+    }
     .live i {
         width: 6px;
         height: 6px;
@@ -115,33 +120,19 @@ const Legend = styled.div`
     }
 `;
 
-const DevTools = styled.div`
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    display: flex;
-    gap: 2px;
-    padding: 2px;
-    border-radius: var(--radius);
-    background: var(--surface);
-`;
-
 const BONES = [
     [0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12],
     [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20],
 ];
-
-const canRecord = new URLSearchParams(location.search).has("record");
 
 export function HandPreview() {
     const status = useHands((s) => s.status);
     const error = useHands((s) => s.error);
     const stage = useHands((s) => s.stage);
     const canvas = useRef<HTMLCanvasElement>(null);
-    const [rec, setRec] = useState(false);
     const showPreview = useSettings((s) => s.showHandPreview);
-    const fileRef = useRef<HTMLInputElement>(null);
     const [showGestures, setShowGestures] = useState(false);
+    const [showDiagnostics, setShowDiagnostics] = useState(false);
     const drag = useDraggable<HTMLDivElement>("hand-preview");
 
     useEffect(() => {
@@ -168,6 +159,18 @@ export function HandPreview() {
                 }
                 ctx.stroke();
             }
+            // Where the cursor is read from: a ring on the cursor's spot, a dot
+            // on the fingertips. They part while pinching, on purpose: the
+            // cursor is anchored on the knuckle so closing the fingers doesn't move it.
+            for (const h of live.hands) {
+                const cx = (1 - (h.x * (1 - 2 * MARGIN) + MARGIN)) * c.width;
+                const cy = (h.y * (1 - 2 * MARGIN) + MARGIN) * c.height;
+                ctx.strokeStyle = h.pinching ? "#4f7bff" : "rgba(255,255,255,0.9)";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+                ctx.stroke();
+            }
             ctx.restore();
         };
         raf = requestAnimationFrame(tick);
@@ -176,19 +179,8 @@ export function HandPreview() {
 
     if (status === "off" || (!showPreview && status === "running")) return null;
 
-    function toggleRecording() {
-        if (rec) {
-            recording.active = false;
-            download(JSON.stringify(recording.frames), "hand-recording.json", "application/json");
-        } else {
-            recording.frames = [];
-            recording.active = true;
-        }
-        setRec(!rec);
-    }
-
     return (
-        <Box ref={drag.ref} style={drag.style}>
+        <Box ref={drag.ref} style={{ ...drag.style, ...(showDiagnostics ? { width: 340 } : {}) }}>
             <Frame {...drag.handle} title="Drag to move">
                 <canvas ref={canvas} />
                 {status === "starting" && (
@@ -203,38 +195,23 @@ export function HandPreview() {
                         {error}
                     </Overlay>
                 )}
-                {canRecord && status === "running" && (
-                    <DevTools>
-                        <IconButton $size={24} title={rec ? "Stop and download" : "Record landmarks"} onClick={toggleRecording}>
-                            {rec ? <Stop size={14} weight="fill" /> : <Record size={14} weight="fill" />}
-                        </IconButton>
-                        <IconButton $size={24} title="Replay a recording" onClick={() => fileRef.current?.click()}>
-                            <Play size={14} weight="fill" />
-                        </IconButton>
-                        <input
-                            ref={fileRef}
-                            type="file"
-                            accept=".json"
-                            hidden
-                            onChange={async (e) => {
-                                const file = e.target.files?.[0];
-                                e.target.value = "";
-                                if (file) replay(JSON.parse(await file.text()) as Recording);
-                            }}
-                        />
-                    </DevTools>
-                )}
             </Frame>
             {status === "running" && (
                 <Bar>
                     <span className="live">
                         <i /> Tracking
                     </span>
-                    <TextButton $size="sm" aria-expanded={showGestures} onClick={() => setShowGestures(!showGestures)}>
-                        {showGestures ? "Hide gestures" : "Gestures"}
-                    </TextButton>
+                    <span className="buttons">
+                        <TextButton $size="sm" aria-expanded={showDiagnostics} title="How the pinch is being read, and a way to save a moment that felt wrong" onClick={() => setShowDiagnostics(!showDiagnostics)}>
+                            {showDiagnostics ? "Hide readings" : "Readings"}
+                        </TextButton>
+                        <TextButton $size="sm" aria-expanded={showGestures} onClick={() => setShowGestures(!showGestures)}>
+                            {showGestures ? "Hide gestures" : "Gestures"}
+                        </TextButton>
+                    </span>
                 </Bar>
             )}
+            {status === "running" && showDiagnostics && <HandDiagnostics />}
             {status === "running" && showGestures && (
                 <Legend>
                     <b>Pinch an object</b>

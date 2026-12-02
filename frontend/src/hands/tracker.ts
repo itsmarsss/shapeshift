@@ -4,6 +4,7 @@ import type { WorkerMessage } from "./handWorker";
 import { tuning } from "./gestures";
 import { useSettings } from "../settings/store";
 import { track } from "../telemetry";
+import { diagnostics, recordFrame, resetDiagnostics } from "./diagnostics";
 
 export type HandStatus = "off" | "starting" | "running" | "error";
 
@@ -31,8 +32,6 @@ export const live: { hands: HandState[]; frames: HandFrame[]; video: HTMLVideoEl
 };
 
 export type Recording = { time: number; hands: HandFrame[] }[];
-
-export const recording: { active: boolean; frames: Recording } = { active: false, frames: [] };
 
 let replaying = false;
 
@@ -85,6 +84,7 @@ export function warmUpHands(): Engine {
                 useHands.setState({ progress: msg.loaded / msg.total, download: { loaded: msg.loaded, total: msg.total } });
             } else if (msg.type === "ready") {
                 useHands.setState({ loaded: true });
+                diagnostics.delegate = msg.delegate as "GPU" | "CPU";
                 resolve();
             }
             else if (msg.type === "error") {
@@ -175,6 +175,7 @@ export const useHands = create<HandStore>()((set, get) => ({
         if (get().status !== "starting") return teardown();
 
         const gestures = new GestureTracker();
+        resetDiagnostics();
         let busy = false;
         let lastTime = -1;
         tracker.onHands = (msg) => {
@@ -182,7 +183,8 @@ export const useHands = create<HandStore>()((set, get) => ({
             if (replaying) return;
             live.frames = msg.hands;
             live.hands = gestures.update(msg.hands, msg.time, video.videoWidth / Math.max(1, video.videoHeight));
-            if (recording.active) recording.frames.push({ time: msg.time, hands: msg.hands });
+            diagnostics.flips = gestures.flips;
+            recordFrame(msg.time, msg.hands, gestures.readings());
         };
         set({ status: "running", stage: null, progress: null });
         useSettings.getState().set({ handsAutoStart: true, handsUsed: true });

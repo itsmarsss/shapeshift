@@ -47,7 +47,7 @@ const MATCH_RANGE = 0.3;
 // How far in from each edge of the camera's view the screen's edge sits.
 // Tracking gets shaky as a hand nears the edge of the picture, so the screen
 // runs out well before the camera does.
-const MARGIN = 0.2;
+export const MARGIN = 0.2;
 
 const WRIST = 0;
 const THUMB_TIP = 4;
@@ -76,10 +76,13 @@ class HandTrack {
     label: Handedness = "Right";
     pinching = false;
     present = false;
+    // The last pinch reading, for the diagnostics view.
+    ratio = Infinity;
     // Where the wrist was last seen, in the picture, to recognize the hand next frame.
     wrist: readonly [number, number] = [0.5, 0.5];
     private lastSeen = -Infinity;
     private relabel = 0;
+    flips = 0;
     private contact = new Contact(PINCH);
     private fx = new OneEuroFilter(1.2, 6);
     private fy = new OneEuroFilter(1.2, 6);
@@ -110,6 +113,7 @@ class HandTrack {
         } else if (frame.handedness !== this.label) {
             // The same hand, read the other way: only a steady reading, while
             // nothing is held, changes which hand this counts as.
+            this.flips++;
             if (++this.relabel >= RELABEL_FRAMES && !this.pinching) {
                 this.label = frame.handedness;
                 this.relabel = 0;
@@ -120,6 +124,7 @@ class HandTrack {
         this.wrist = point(frame.landmarks, WRIST);
 
         const ratio = pinchRatio(frame.landmarks, frame.world);
+        this.ratio = ratio;
         const thumb = point(frame.landmarks, THUMB_TIP);
         const index = point(frame.landmarks, INDEX_TIP);
         const knuckle = point(frame.landmarks, INDEX_MCP);
@@ -183,6 +188,13 @@ const dist = (a: readonly [number, number], b: readonly [number, number]) => Mat
 // same label. A hand with no track nearby starts on a free one.
 export class GestureTracker {
     private tracks = [new HandTrack(), new HandTrack()];
+    // Frames so far where a hand's label disagreed with its track.
+    flips = 0;
+
+    // The pinch reading of each hand on screen, for the diagnostics view.
+    readings(): { label: Handedness; ratio: number; pinching: boolean }[] {
+        return this.tracks.filter((t) => t.present).map((t) => ({ label: t.label, ratio: t.ratio, pinching: t.pinching }));
+    }
 
     update(frames: HandFrame[], time: number, aspect?: number): HandState[] {
         const matched = new Map<HandTrack, HandFrame>();
@@ -206,6 +218,7 @@ export class GestureTracker {
             taken.add(frame);
         }
         for (const track of this.tracks) track.update(matched.get(track), time, aspect);
+        this.flips = this.tracks.reduce((n, t) => n + t.flips, 0);
         return this.tracks
             .filter((t) => t.present)
             .sort((a, b) => (a.label === b.label ? a.x - b.x : a.label < b.label ? -1 : 1))
