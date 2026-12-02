@@ -9,9 +9,7 @@ import { useAccount } from "../account/store";
 import { api, ApiError } from "../account/api";
 import { track } from "../telemetry";
 
-// A soft glow behind the top of the page.
 const Hero = styled.div`
-    background: radial-gradient(900px 420px at 50% -80px, color-mix(in srgb, var(--accent) 14%, transparent), transparent);
     padding: 0 20px 64px;
 `;
 
@@ -59,10 +57,9 @@ const Card = styled.section<{ $featured?: boolean }>`
     flex-direction: column;
     gap: 14px;
     padding: 26px;
-    border-radius: 18px;
+    border-radius: 14px;
     background: var(--surface);
     border: 1px solid ${(p) => (p.$featured ? "var(--accent)" : "var(--border)")};
-    box-shadow: ${(p) => (p.$featured ? "0 16px 40px color-mix(in srgb, var(--accent) 18%, transparent)" : "none")};
 
     h2 {
         margin: 0;
