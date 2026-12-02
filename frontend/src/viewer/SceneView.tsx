@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { CameraControls } from "@react-three/drei";
+import { CameraControls, ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
 import type { SceneDoc } from "@shapeshift/shared/scene/schema";
 import { worldBounds } from "../assistant/assistant";
@@ -12,6 +12,7 @@ import { SceneLight } from "../viewport/SceneLight";
 import { SceneMesh } from "../viewport/SceneMesh";
 import { SCENE_COLORS } from "../settings/theme";
 import { setCapture } from "./capture";
+import { useRichLighting } from "../viewport/gpu";
 
 // A scene to look at but not edit: the share page, and the Model lab's live views.
 //
@@ -49,6 +50,7 @@ function Frame({ doc }: { doc: SceneDoc }) {
 }
 
 function Scene({ doc, look }: { doc: SceneDoc; look: SceneLook }) {
+    const rich = useRichLighting("sharp");
     const [time, setTime] = useState(0);
     const animated = doc.animation.tracks.length > 0;
     const clock = useRef(0);
@@ -77,7 +79,7 @@ function Scene({ doc, look }: { doc: SceneDoc; look: SceneLook }) {
             {lights.map((l) => (
                 <SceneLight key={l.id} light={l} selected={false} showMarker={false} onSelect={() => {}} />
             ))}
-            <SceneEnvironment preset={doc.environment} />
+            {(doc.environment !== "none" || rich) && <SceneEnvironment preset={doc.environment} />}
             {objects.map((o) =>
                 o.hole ? null : <SceneMesh key={o.id} object={o} selected={false} hovered={false} showSelection={false} onSelect={() => {}} cut={cuts.get(o.id)} />
             )}
@@ -85,6 +87,7 @@ function Scene({ doc, look }: { doc: SceneDoc; look: SceneLook }) {
                 <planeGeometry args={[200, 200]} />
                 <shadowMaterial opacity={0.35} />
             </mesh>
+            {look === "editor" && rich && objects.length > 0 && <ContactShadows position={[0, -0.01, 0]} scale={24} far={6} resolution={256} blur={2.2} opacity={0.4} />}
             <CameraControls makeDefault />
             <Frame doc={doc} />
         </>

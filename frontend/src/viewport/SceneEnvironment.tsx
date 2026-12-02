@@ -3,8 +3,18 @@ import type { Environment as EnvironmentName } from "@shapeshift/shared/scene/sc
 
 // Lighting environments built from light panels rather than downloaded HDR
 // images, so they load instantly and work offline.
+//
+// "none" still gets a faint, neutral surround: without any environment,
+// materials have nothing to reflect and every surface comes out flat.
 export function SceneEnvironment({ preset }: { preset: EnvironmentName }) {
-    if (preset === "none") return null;
+    if (preset === "none")
+        return (
+            <Environment resolution={128} frames={1} environmentIntensity={0.45}>
+                <Lightformer form="rect" intensity={2} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[12, 12, 1]} />
+                <Lightformer form="rect" intensity={1} color="#dfe6f2" position={[-7, 2, 2]} rotation-y={Math.PI / 2} scale={[8, 5, 1]} />
+                <Lightformer form="rect" intensity={0.7} color="#f6efe4" position={[7, 2, -2]} rotation-y={-Math.PI / 2} scale={[8, 5, 1]} />
+            </Environment>
+        );
     return (
         <Environment resolution={256} frames={1}>
             {preset === "studio" && (

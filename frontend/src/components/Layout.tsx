@@ -26,7 +26,7 @@ import { Viewport } from "../viewport/Viewport";
 import { useShortcuts } from "../hooks/useShortcuts";
 import { useUI } from "../ui/store";
 import { resumeHands, useHands, warmUpHandsSoon } from "../hands/tracker";
-import { useResolvedTheme } from "../settings/theme";
+import { SCENE_BACKDROP, useResolvedTheme } from "../settings/theme";
 
 // Loaded after the editor so they don't hold up the first frame.
 const ChatPanel = lazy(() => import("./ChatPanel"));
@@ -125,7 +125,7 @@ export function Layout() {
             <GlobalStyle />
             <Topbar />
             <Area>
-                <Stage>
+                <Stage style={{ background: SCENE_BACKDROP[theme] }}>
                     <Viewport />
                 </Stage>
                 <Toolbar />
