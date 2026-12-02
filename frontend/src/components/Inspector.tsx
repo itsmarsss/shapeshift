@@ -6,7 +6,7 @@ import { ArrangeSection, HoleToggle, ShapeSection } from "./ModelingSections";
 import styled from "styled-components";
 import { AnimatePresence } from "motion/react";
 import { slide } from "../ui/motion";
-import { CaretRight, Copy, Intersect, Polygon, SelectionPlus, SelectionSlash, Subtract, Trash, Unite, X } from "@phosphor-icons/react";
+import { CaretLeft, CaretRight, Copy, Intersect, Polygon, SelectionPlus, SelectionSlash, Subtract, Trash, Unite, X } from "@phosphor-icons/react";
 import { useShallow } from "zustand/react/shallow";
 import { COMPACT, useCompact } from "../ui/compact";
 import { useTimeline } from "../scene/timeline";
@@ -103,10 +103,17 @@ const Check = styled.label`
     }
 `;
 
+// Back to the scene list on the left, what can be done with the selection on
+// the right.
 const PickRow = styled.div`
     display: flex;
     gap: 4px;
     align-items: center;
+
+    > :first-child {
+        flex: 1;
+        min-width: 0;
+    }
 `;
 
 const NameRow = styled.div`
@@ -530,38 +537,25 @@ export function Inspector() {
                     </PanelHeader>
                     <Body>
                         {(selected || selectedLight || multi) && (
-                        <PickRow>
-                        <Select value={selected?.id ?? selectedLight?.id ?? ""} onChange={(e) => select(e.target.value || null)}>
-                            <option value="">{objects.length || lights.length ? "No selection" : "Scene is empty"}</option>
-                            {objects.map((o) => (
-                                <option key={o.id} value={o.id}>
-                                    {o.name}
-                                </option>
-                            ))}
-                            {lights.length > 0 && (
-                                <optgroup label="Lights">
-                                    {lights.map((l) => (
-                                        <option key={l.id} value={l.id}>
-                                            {l.name}
-                                        </option>
-                                    ))}
-                                </optgroup>
-                            )}
-                        </Select>
-                        {selected && !multi && (
-                            <>
-                                <IconButton title={mode === "edit" ? "Done editing points" : "Edit points"} $active={mode === "edit"} aria-pressed={mode === "edit"} onClick={() => (mode === "edit" ? stopEditPoints() : startEditPoints(selected.id))}>
-                                    <Polygon size={16} />
-                                </IconButton>
-                                <IconButton title="Duplicate" onClick={() => run({ type: "duplicate", target: selected.id })}>
-                                    <Copy size={16} />
-                                </IconButton>
-                                <IconButton title="Delete" onClick={() => run({ type: "remove", target: selected.id })} style={{ color: "var(--danger)" }}>
-                                    <Trash size={16} />
-                                </IconButton>
-                            </>
-                        )}
-                        </PickRow>
+                            <PickRow>
+                                <TextButton type="button" onClick={() => select(null)} title="Back to everything in the scene">
+                                    <CaretLeft size={14} weight="bold" />
+                                    {multi ? `${selectedObjects.length} selected` : "Scene"}
+                                </TextButton>
+                                {selected && !multi && (
+                                    <>
+                                        <IconButton title={mode === "edit" ? "Done editing points" : "Edit points"} $active={mode === "edit"} aria-pressed={mode === "edit"} onClick={() => (mode === "edit" ? stopEditPoints() : startEditPoints(selected.id))}>
+                                            <Polygon size={16} />
+                                        </IconButton>
+                                        <IconButton title="Duplicate" onClick={() => run({ type: "duplicate", target: selected.id })}>
+                                            <Copy size={16} />
+                                        </IconButton>
+                                        <IconButton title="Delete" onClick={() => run({ type: "remove", target: selected.id })} style={{ color: "var(--danger)" }}>
+                                            <Trash size={16} />
+                                        </IconButton>
+                                    </>
+                                )}
+                            </PickRow>
                         )}
 
                         {!selected && !selectedLight && !multi && (objects.length + lights.length > 0 ? (
