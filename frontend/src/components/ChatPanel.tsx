@@ -1,10 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { ModelPicker } from "./assistant/ModelPicker";
 import { useModelChoice } from "../assistant/modelChoice";
 import { DockToggle } from "./Dock";
 import { useDockPanel } from "../ui/useDockLayout";
 import styled from "styled-components";
 import { AnimatePresence } from "motion/react";
+import { touchOnly } from "../ui/touch";
 import { slide } from "../ui/motion";
 import { useAccount } from "../account/store";
 import { NotePencil, Sparkle, X } from "@phosphor-icons/react";
@@ -133,12 +134,22 @@ const Suggestion = styled.button`
     }
 `;
 
+// The model, the allowance and the keys, with a dot between whichever are
+// there.
 const Hint = styled.div`
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 5px;
     padding: 0 14px 10px;
     margin-top: -4px;
     color: var(--text-faint);
     font-size: 11px;
     flex-shrink: 0;
+
+    > * + *::before {
+        content: "· ";
+    }
 `;
 
 // How many assistant prompts are left this month, so running out is never a surprise.
@@ -151,7 +162,7 @@ function PromptsLeft() {
     const cost = choice?.current.cost ?? 1;
     return (
         <span style={{ color: low ? "var(--warning)" : undefined }}>
-            {left === 1 ? "1 prompt" : `${left} prompts`} left this month{cost > 1 ? `, ${cost} a message` : ""} ·{" "}
+            {left === 1 ? "1 prompt" : `${left} prompts`} left this month{cost > 1 ? `, ${cost} a message` : ""}
         </span>
     );
 }
@@ -181,22 +192,37 @@ function useSuggestions(): string[] {
 }
 
 // Keep the view pinned to the newest message unless the user scrolled up.
+// Keeps the conversation scrolled to its end unless the reader has scrolled
+// up. The panel can open long after the page loads (a phone sheet), so the
+// element is watched from the moment it appears, not from the first render.
 function useStickToBottom(dep: unknown) {
-    const ref = useRef<HTMLDivElement>(null);
+    const el = useRef<HTMLDivElement | null>(null);
     const stuck = useRef(true);
-    useEffect(() => {
-        const el = ref.current;
-        if (!el) return;
+    const cleanup = useRef<() => void>(() => {});
+    const toEnd = () => {
+        if (el.current && stuck.current) el.current.scrollTop = el.current.scrollHeight;
+    };
+    const ref = useCallback((node: HTMLDivElement | null) => {
+        cleanup.current();
+        el.current = node;
+        if (!node) return;
+        stuck.current = true;
+        node.scrollTop = node.scrollHeight;
         const onScroll = () => {
-            stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+            stuck.current = node.scrollHeight - node.scrollTop - node.clientHeight < 40;
         };
-        el.addEventListener("scroll", onScroll, { passive: true });
-        return () => el.removeEventListener("scroll", onScroll);
+        node.addEventListener("scroll", onScroll, { passive: true });
+        // Stays at the end while things change size under it: the sheet
+        // sliding open, pictures arriving, a reply growing.
+        const ro = new ResizeObserver(toEnd);
+        ro.observe(node);
+        for (const child of node.children) ro.observe(child);
+        cleanup.current = () => {
+            node.removeEventListener("scroll", onScroll);
+            ro.disconnect();
+        };
     }, []);
-    useEffect(() => {
-        const el = ref.current;
-        if (el && stuck.current) el.scrollTop = el.scrollHeight;
-    }, [dep]);
+    useEffect(toEnd, [dep]);
     return {
         ref,
         stick: () => {
@@ -285,7 +311,7 @@ export function ChatPanel() {
                     <Hint>
                         <ModelPicker />
                         <PromptsLeft />
-                        {!window.matchMedia("(pointer: coarse)").matches && "Enter to send · Shift+Enter for a new line · / to focus"}
+                        {!touchOnly() && <span>Enter to send · Shift+Enter for a new line · / to focus</span>}
                     </Hint>
                 </Root>
             )}
