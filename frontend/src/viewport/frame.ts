@@ -43,11 +43,11 @@ function withControls(move: (c: CameraControls) => void) {
 // Room around what's framed, plus room for the panels covering the sides and
 // bottom, so it lands in the part of the view that's still visible.
 function padding(box: THREE.Box3) {
-    const editor = document.querySelector<HTMLElement>("[data-editor]");
+    const editor = typeof document === "undefined" ? null : document.querySelector<HTMLElement>("[data-editor]");
     const css = editor ? getComputedStyle(editor) : null;
     const px = (name: string) => parseFloat(css?.getPropertyValue(name) ?? "") || 0;
-    const width = editor?.clientWidth || window.innerWidth;
-    const height = editor?.clientHeight || window.innerHeight;
+    const width = editor?.clientWidth || (typeof window === "undefined" ? 1200 : window.innerWidth);
+    const height = editor?.clientHeight || (typeof window === "undefined" ? 800 : window.innerHeight);
     const left = px("--left-inset");
     const right = px("--right-inset");
     const bottom = px("--bottom-offset");
@@ -88,6 +88,30 @@ export function frameScene() {
     withControls((c) => {
         const box = bounds(false);
         if (box) void c.fitToBox(box, true, padding(box));
+    });
+}
+
+// Frames the scene when any of these objects sit partly outside the view: a
+// build the assistant just made shouldn't land off-screen. Leaves the camera
+// alone when all of them are already in view, so small changes don't jolt it.
+export function showIfOffscreen(ids: string[]) {
+    withControls((c) => {
+        const { doc } = useScene.getState();
+        const box = new THREE.Box3();
+        for (const o of doc.objects)
+            if (ids.includes(o.id) && o.geometry.type !== "plane") {
+                const b = worldBounds(o);
+                box.expandByPoint(new THREE.Vector3(...b.min)).expandByPoint(new THREE.Vector3(...b.max));
+            }
+        if (box.isEmpty()) return;
+        const camera = c.camera;
+        camera.updateMatrixWorld();
+        const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        const corner = new THREE.Vector3();
+        for (let i = 0; i < 8; i++) {
+            corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+            if (!frustum.containsPoint(corner)) return frameScene();
+        }
     });
 }
 
