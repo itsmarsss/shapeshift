@@ -80,10 +80,10 @@ const Caption = styled.div<{ $on: boolean }>`
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        color: var(--accent);
-        font-weight: 700;
+        color: var(--text-muted);
+        font-weight: 600;
         font-size: 13px;
-        letter-spacing: 0.04em;
+        font-variant-numeric: tabular-nums;
     }
     h2 {
         margin: 12px 0 12px;
