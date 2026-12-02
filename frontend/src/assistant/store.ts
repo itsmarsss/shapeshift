@@ -14,6 +14,7 @@ import type { SharedTurn } from "@shapeshift/shared/collab/protocol";
 import { track } from "../telemetry";
 import { loadCsg } from "../scene/csg";
 import { STAGGER_MS } from "../scene/spawn";
+import { showIfOffscreen } from "../viewport/frame";
 
 type HistoryEntry = SceneState["past"][number];
 
@@ -173,6 +174,7 @@ export const useAssistant = create<AssistantState>()((set, get) => {
             // Select what the turn made when it made one thing, so "it" means that next.
             const made = ctx.created.filter((id) => scene.doc.objects.some((o) => o.id === id));
             if (made.length === 1) scene.select(made[0]);
+            if (made.length) showIfOffscreen(made);
             const entry = ctx.changed ? scene.past[scene.past.length - 1] : undefined;
             patchTurn(turnId, (t) => ({ writing: null, finishedAt: Date.now(), entry: entry ?? t.entry }));
             controller = null;
