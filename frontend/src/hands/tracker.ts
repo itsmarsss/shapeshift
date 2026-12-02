@@ -121,6 +121,15 @@ function teardown() {
     live.video = null;
 }
 
+// Why the camera didn't start, in words that say what to do about it.
+export function cameraProblem(e: unknown): string {
+    const name = e instanceof Error ? e.name : "";
+    if (name === "NotAllowedError" || name === "SecurityError") return "Camera access was blocked. Allow it from the camera icon in the address bar, then try again.";
+    if (name === "NotFoundError" || name === "OverconstrainedError") return "No camera found. Plug one in, or pick another camera in Settings → Hand control.";
+    if (name === "NotReadableError" || name === "AbortError") return "Another app is using the camera. Close it and try again.";
+    return "The camera couldn't start. Try again.";
+}
+
 export const useHands = create<HandStore>()((set, get) => ({
     status: "off",
     error: null,
@@ -150,9 +159,9 @@ export const useHands = create<HandStore>()((set, get) => ({
                     ...(cameraId ? { deviceId: { ideal: cameraId } } : { facingMode: "user" }),
                 },
             });
-        } catch {
+        } catch (e) {
             teardown();
-            set({ status: "error", error: "Allow camera access to use hand control.", stage: null });
+            set({ status: "error", error: cameraProblem(e), stage: null });
             return;
         }
         if (get().status !== "starting") return teardown();
