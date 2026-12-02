@@ -10,9 +10,13 @@ test('adds a shape from the toolbar and undoes it', async ({ page }) => {
   await expect.poll(countNamed(page, 'Box')).toBe(0)
 })
 
-test('shows the intro once to new visitors', async ({ page }) => {
+test('offers new visitors the tour from the get-started card, once', async ({ page }) => {
   await page.goto('/edit')
   const intro = page.getByRole('dialog', { name: 'Welcome to ShapeShift' })
+  // Not a slideshow first: the card, with the tour as one of its offers.
+  await expect(intro).toHaveCount(0)
+  const tour = page.getByRole('region', { name: 'Get started' }).getByRole('button', { name: 'See how it works' })
+  await tour.click()
   await expect(intro).toContainText('1 of 4')
   await intro.getByRole('button', { name: 'Next' }).click()
   await expect(intro).toContainText('2 of 4')
@@ -22,11 +26,12 @@ test('shows the intro once to new visitors', async ({ page }) => {
   await page.reload()
   await expect(page.getByTitle('Add box')).toBeVisible()
   await expect(intro).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Get started' })).toBeVisible()
+  await expect(tour).toHaveCount(0)
 })
 
 test('gives new visitors a first-steps checklist that ticks itself off', async ({ page }) => {
   await page.goto('/edit')
-  await page.getByRole('dialog', { name: 'Welcome to ShapeShift' }).getByRole('button', { name: 'Skip' }).click()
   const steps = page.getByRole('region', { name: 'First steps' })
   // Not on an empty screen, where the get-started card is.
   await expect(steps).toHaveCount(0)
