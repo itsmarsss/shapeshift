@@ -127,6 +127,17 @@ export function cursorPull(handedness: Handedness): [number, number] | null {
     return drawn[handedness] ?? shapePull[handedness];
 }
 
+// Whether a point is still on a control, or within its magnet's reach: how
+// a pinch that began on a button decides, when it lets go, whether it was a
+// press. A hand drifts a little while pinching, so pixels alone don't say.
+export function stillOn(el: HTMLElement, x: number, y: number): boolean {
+    if (!el.isConnected) return false;
+    const px = x * window.innerWidth;
+    const py = y * window.innerHeight;
+    if (document.elementFromPoint(px, py)?.closest(PRESSABLE) === el) return true;
+    return gap(el.getBoundingClientRect(), px, py) <= magnet() * STICK;
+}
+
 export function hoveredControl(handedness: Handedness): HTMLElement | null {
     return hovered[handedness];
 }

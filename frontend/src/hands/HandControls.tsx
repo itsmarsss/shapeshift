@@ -12,7 +12,7 @@ import { nearestVertex, objectMatrix, useEditSelection } from "../viewport/editS
 import { useSettings } from "../settings/store";
 import type { Vec3 } from "@shapeshift/shared/scene/schema";
 import { MAX_FACTOR, MIN_FACTOR, stretched } from "./stretch";
-import { clearControls, hoverControl, hoveredControl, interfaceAt, isSlider, magnetAt, pressControl, pullToShape, scrollerFor, slideTo } from "./pointer";
+import { clearControls, hoverControl, hoveredControl, interfaceAt, isSlider, magnetAt, pressControl, pullToShape, scrollerFor, slideTo, stillOn } from "./pointer";
 import { windowToView } from "../viewport/frame";
 import { handHandles, handleNear, type HandleSet } from "../viewport/handHandles";
 
@@ -31,7 +31,7 @@ type Drag =
     // A pinch on the interface: dragging a slider, or scrolling a panel. A
     // pinch that doesn't move presses what it started on when it lets go.
     | { kind: "slider"; el: HTMLInputElement }
-    | { kind: "ui"; control: HTMLElement | null; scroller: HTMLElement | null; x: number; y: number; moved: boolean };
+    | { kind: "ui"; control: HTMLElement | null; scroller: HTMLElement | null; x: number; y: number; moved: boolean; at: [number, number] };
 
 // How far an object moves, as a share of its distance, per meter the hand moves toward or away from the camera.
 const DEPTH_GAIN = 2.5;
@@ -194,7 +194,7 @@ export function HandControls() {
             if (control && isSlider(control)) {
                 drag.current = { kind: "slider", el: control };
                 slideTo(control, x);
-            } else drag.current = { kind: "ui", control, scroller: scrollerFor(ui), x, y, moved: false };
+            } else drag.current = { kind: "ui", control, scroller: scrollerFor(ui), x, y, moved: false, at: [x, y] };
             return;
         }
         drag.current = { kind: "orbit" };
@@ -245,6 +245,7 @@ export function HandControls() {
             return d.set.drag(px, py);
         }
         if (d?.kind === "ui") {
+            d.at = [x, y];
             // Past a small wobble it's a scroll, and no longer a press.
             if (!d.moved && Math.hypot((x - d.x) * window.innerWidth, (y - d.y) * window.innerHeight) > PRESS_SLOP) d.moved = true;
             if (d.moved && d.scroller) {
@@ -355,7 +356,9 @@ export function HandControls() {
     function end() {
         pairing.current = false;
         const d = drag.current;
-        if (d?.kind === "ui" && !d.moved && d.control) pressControl(d.control);
+        // A press, unless it scrolled or let go somewhere else: a hand drifts
+        // a little while pinching, and letting go isn't perfectly still either.
+        if (d?.kind === "ui" && d.control && !(d.moved && d.scroller) && (!d.moved || stillOn(d.control, d.at[0], d.at[1]))) pressControl(d.control);
         if (d?.kind === "stretch" && d.tap && performance.now() - d.tap.at < TAP_MS && Math.abs(d.factor - 1) < 0.06 && Math.abs(d.twist) < 0.1) {
             tapWhileHolding(d);
             drag.current = null;

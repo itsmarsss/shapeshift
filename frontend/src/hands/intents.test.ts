@@ -3,10 +3,19 @@ import type { HandState } from "./gestures";
 import { IntentTracker } from "./intents";
 
 function hand(handedness: "Left" | "Right", pinching: boolean, x: number, y: number, pinchId: number, start = [x, y], depth: [number, number] | null = null): HandState {
-    return { handedness, pinching, x, y, pinchId, startX: start[0], startY: start[1], depth: depth?.[1] ?? null, startDepth: depth?.[0] ?? null };
+    return { handedness, pinching, x, y, pinchId, startX: start[0], startY: start[1], depth: depth?.[1] ?? null, startDepth: depth?.[0] ?? null, offscreen: false };
 }
 
 describe("intents", () => {
+    it("ignores a pinch that began off the edge of the screen, alone or as a second hand", () => {
+        const t = new IntentTracker();
+        const edge = { ...hand("Left", true, 0, 0.5, 1), offscreen: true };
+        expect(t.update([edge])).toEqual([]);
+        t.update([hand("Right", true, 0.5, 0.5, 1)]);
+        const next = t.update([hand("Right", true, 0.52, 0.5, 1), edge]);
+        expect(next.map((i) => i.type)).toEqual(["move"]);
+    });
+
     it("starts at the pinch start point and moves by the deltas", () => {
         const t = new IntentTracker();
         const first = t.update([hand("Right", true, 0.55, 0.5, 1, [0.5, 0.5])]);
