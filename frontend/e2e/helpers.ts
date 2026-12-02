@@ -15,9 +15,13 @@ export async function signIn(page: Page, email: string) {
   await page.getByRole('button', { name: /sign in/i }).first().click()
   await page.getByPlaceholder('you@example.com').fill(email)
   await page.getByRole('button', { name: 'Email me a code' }).click()
-  // Local development shows the code, since there's no email provider.
+  // Local development shows the code, since there's no email provider. The
+  // local database can be slow on a busy machine, so this waits a while, and
+  // reports the dialog's own message if asking for a code failed instead.
   const note = page.getByText(/your code is \d{6}/)
-  await expect(note).toBeVisible()
+  const problem = page.getByRole('dialog').getByRole('alert')
+  await expect(note.or(problem)).toBeVisible({ timeout: 30_000 })
+  if (await problem.isVisible()) throw new Error(`Sign-in failed: ${await problem.textContent()}`)
   const code = (await note.textContent())!.match(/\d{6}/)![0]
   await page.getByPlaceholder('000000').fill(code)
   await expect(page.getByRole('button', { name: /sign in/i })).toHaveCount(0)

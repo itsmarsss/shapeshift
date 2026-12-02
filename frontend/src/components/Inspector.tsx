@@ -11,6 +11,7 @@ import { useShallow } from "zustand/react/shallow";
 import { COMPACT, useCompact } from "../ui/compact";
 import { useTimeline } from "../scene/timeline";
 import { touchOnly } from "../ui/touch";
+import { ObjectList } from "./ObjectList";
 import { startEditPoints, stopEditPoints } from "../scene/editPoints";
 import { transformCommand } from "../scene/autokey";
 import { selectSelected, selectSelectedLight, selectSelectedObjects, useScene } from "../scene/store";
@@ -24,7 +25,7 @@ import { Button, FieldLabel, IconButton, Input, Panel, PanelHeader, PanelTitle, 
 
 const Root = styled(Panel)`
     top: calc(var(--topbar) + var(--gap));
-    left: calc(var(--gap) * 2 + 46px);
+    left: calc(var(--gap) * 2 + 62px);
     width: 272px;
     max-height: calc(100% - var(--topbar) - var(--gap) * 2 - var(--bottom-offset, 0px));
     z-index: 30;
@@ -528,6 +529,7 @@ export function Inspector() {
                         </IconButton>
                     </PanelHeader>
                     <Body>
+                        {(selected || selectedLight || multi) && (
                         <PickRow>
                         <Select value={selected?.id ?? selectedLight?.id ?? ""} onChange={(e) => select(e.target.value || null)}>
                             <option value="">{objects.length || lights.length ? "No selection" : "Scene is empty"}</option>
@@ -560,8 +562,16 @@ export function Inspector() {
                             </>
                         )}
                         </PickRow>
+                        )}
 
-                        {!selected && !selectedLight && objects.length + lights.length > 0 && <Muted>Select an object to edit it.</Muted>}
+                        {!selected && !selectedLight && !multi && (objects.length + lights.length > 0 ? (
+                            <div>
+                                <FieldLabel>Objects</FieldLabel>
+                                <ObjectList />
+                            </div>
+                        ) : (
+                            <Muted>Nothing here yet. Add a shape from the toolbar, or ask the assistant.</Muted>
+                        ))}
 
                         {selectedLight && <LightSection light={selectedLight} />}
 

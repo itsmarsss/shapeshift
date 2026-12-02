@@ -115,7 +115,7 @@ export function Layout() {
                     // land in the part that's still visible. On phones the
                     // panels are bottom sheets instead.
                     // Measured inside the area beside any docked panels.
-                    "--left-inset": compact ? "0px" : inspectorFloats ? "354px" : "70px",
+                    "--left-inset": compact ? "0px" : inspectorFloats ? "354px" : "86px",
                     "--right-inset": assistantFloats ? "372px" : "0px",
                     // Panels along the bottom sit above the timeline when it's open.
                     "--bottom-offset": timelineOpen ? `${(compact ? 120 : TIMELINE_HEIGHT) + 12}px` : "0px",

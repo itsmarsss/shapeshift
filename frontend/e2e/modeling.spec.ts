@@ -5,10 +5,12 @@ const field = (page: Page, label: string, index = 0) =>
   page.locator(`xpath=//div[normalize-space(.)="${label}"]/following-sibling::div[1]//input`).nth(index)
 
 // Picks by name from the inspector's list, opening the scene panel first if nothing is selected.
+// The scene panel lists everything by name once nothing is selected.
 const pick = async (page: Page, name: string) => {
-  const list = page.locator('select').first()
-  if (!(await list.isVisible())) await page.getByTitle('Inspector').click()
-  await list.selectOption({ label: name })
+  await page.keyboard.press('Escape')
+  const row = page.getByRole('option', { name, exact: true })
+  if (!(await row.isVisible())) await page.getByTitle('Inspector').click()
+  await row.click()
 }
 
 test('adds shapes from the shape picker and edits their parameters', async ({ page }) => {
