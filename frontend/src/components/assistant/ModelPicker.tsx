@@ -40,11 +40,8 @@ export function ModelPicker({ full = false }: { full?: boolean }) {
             </Select>
         );
     return (
-        <>
-            <Inline aria-label="Assistant model" title={current.detail} value={current.id} onChange={(e) => pick(e.target.value)}>
-                {options}
-            </Inline>
-            {" · "}
-        </>
+        <Inline aria-label="Assistant model" title={current.detail} value={current.id} onChange={(e) => pick(e.target.value)}>
+            {options}
+        </Inline>
     );
 }

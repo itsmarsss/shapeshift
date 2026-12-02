@@ -10,6 +10,7 @@ import { NEW_HERE, markOnboarded, useUI } from "../ui/store";
 import { COMPACT } from "../ui/compact";
 import { IconButton } from "./ui";
 import { askAssistant } from "../assistant/ask";
+import { touchOnly } from "../ui/touch";
 
 // Places the card; the card itself animates inside it.
 const Spot = styled.div`
@@ -161,7 +162,7 @@ export function StartCard() {
                             <Sparkle size={20} weight="fill" />
                             <span>
                                 Try saying “build a snowman”
-                                <small>The assistant builds it for you. Click to try it now.</small>
+                                <small>The assistant builds it for you. {touchOnly() ? "Tap" : "Click"} to try it now.</small>
                             </span>
                         </Try>
                         <Options>
