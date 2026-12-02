@@ -76,6 +76,17 @@ const Panel = styled(Popover)`
     display: flex;
     flex-direction: column;
     gap: 12px;
+
+    // The button sits mid-bar on phones, so the panel takes the width instead.
+    @media ${COMPACT} {
+        position: fixed;
+        top: calc(var(--topbar) + env(safe-area-inset-top, 0px) + 6px);
+        left: 8px;
+        right: 8px;
+        width: auto;
+        max-height: calc(100vh - var(--topbar) - 24px);
+        overflow-y: auto;
+    }
 `;
 
 const Label = styled.div`
@@ -245,13 +256,7 @@ export function CollabBar() {
             <ShareButton
                 $live={live}
                 title={live ? "People in this room" : "Share a live link to this scene"}
-                onClick={() => {
-                    if (!live) {
-                        share();
-                        setDraftName(useCollab.getState().name);
-                    }
-                    setOpen((v) => !v || !live);
-                }}
+                onClick={() => setOpen((v) => !v)}
             >
                 {live ? (
                     <>
@@ -274,6 +279,27 @@ export function CollabBar() {
             </ShareButton>
 
             <AnimatePresence>
+                {open && !live && (
+                    // What sharing does, before anything starts: a room is a
+                    // change of state (the scene goes live for everyone with
+                    // the link), not something to walk into by accident.
+                    <Panel {...drop} style={{ transformOrigin: "top right" }} role="dialog" aria-label="Share">
+                        <div>
+                            <b>Build together, live</b>
+                            <Note style={{ marginTop: 4 }}>Start a room and you get a link. Anyone who opens it edits this scene with you, as it happens. You can leave the room whenever you like.</Note>
+                        </div>
+                        <Button
+                            $variant="primary"
+                            onClick={() => {
+                                share();
+                                setDraftName(useCollab.getState().name);
+                            }}
+                        >
+                            <UsersThree size={16} weight="bold" />
+                            Start a live room
+                        </Button>
+                    </Panel>
+                )}
                 {open && live && (
                     <Panel {...drop} style={{ transformOrigin: "top right" }} role="dialog" aria-label="Live session">
                         <div>

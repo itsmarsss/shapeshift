@@ -131,6 +131,12 @@ const Line = styled.div`
     align-items: center;
 `;
 
+const Small = styled.span`
+    margin-right: 2px;
+    color: var(--text-muted);
+    font-size: 12px;
+`;
+
 const ALIGN = [
     { to: "min", Icon: AlignLeft },
     { to: "center", Icon: AlignCenterHorizontal },
@@ -156,14 +162,16 @@ export function ArrangeSection({ canAlign }: { canAlign: boolean }) {
                 </Rows>
             )}
             <Line>
+                <Small>Mirror</Small>
                 {AXES.map((axis) => (
-                    <Button key={axis} title={`Mirror across ${axis.toUpperCase()}`} onClick={() => mirrorSelection(axis)}>
-                        Mirror <AxisName $axis={axis}>{axis.toUpperCase()}</AxisName>
-                    </Button>
+                    <IconButton key={axis} title={`Mirror across ${axis.toUpperCase()}`} onClick={() => mirrorSelection(axis)}>
+                        <AxisName $axis={axis}>{axis.toUpperCase()}</AxisName>
+                    </IconButton>
                 ))}
-                <IconButton title="Drop to workplane (D)" onClick={dropSelection} style={{ marginLeft: "auto" }}>
+                <Button title="Lower it until it rests on the floor or workplane (D)" onClick={dropSelection} style={{ marginLeft: "auto" }}>
                     <ArrowLineDown size={16} />
-                </IconButton>
+                    Drop
+                </Button>
             </Line>
         </div>
     );
