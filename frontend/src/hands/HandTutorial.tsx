@@ -1,4 +1,5 @@
 import { useEffect, useState, type ComponentType } from "react";
+import { COMPACT } from "../ui/compact";
 import { Action as SiteAction } from "../site/parts";
 import styled, { css, keyframes } from "styled-components";
 import { AnimatePresence } from "motion/react";
@@ -174,6 +175,16 @@ const Card = styled(m.div)`
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
     // Under the hand cursors, above the panels.
     z-index: 80;
+
+    @media ${COMPACT} {
+        top: calc(var(--topbar) + var(--gap));
+        width: calc(100% - 16px);
+        padding: 10px 12px 10px;
+        grid-template-columns: 44px 1fr;
+        gap: 2px 10px;
+        border-radius: 14px;
+        font-size: 13px;
+    }
 `;
 
 const Art = styled.div<{ $motion: Motion; $done: boolean }>`
@@ -181,6 +192,15 @@ const Art = styled.div<{ $motion: Motion; $done: boolean }>`
     width: 64px;
     height: 64px;
     border-radius: 16px;
+    @media ${COMPACT} {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        svg {
+            width: 24px;
+            height: 24px;
+        }
+    }
     display: grid;
     place-items: center;
     background: ${(p) => (p.$done ? "color-mix(in srgb, var(--success) 18%, transparent)" : "var(--accent-soft)")};

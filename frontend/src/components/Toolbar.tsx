@@ -9,20 +9,14 @@ import {
     CrosshairSimple,
     Magnet,
     Cube,
-    Cylinder,
     DotsNine,
     Flashlight,
     GridFour,
-    Hexagon,
     Lightbulb,
     Ruler,
-    Sphere,
-    Square,
-    Star,
     Sun,
-    TextT,
 } from "@phosphor-icons/react";
-import { ConeIcon, HalfSphereIcon, ParaboloidIcon, PyramidIcon, RoofIcon, TorusIcon, TubeIcon, WedgeIcon } from "./icons";
+import { SHAPE_ICONS } from "./shapeIcons";
 import { useScene, type TransformMode } from "../scene/store";
 import { SHAPE_LABELS } from "../scene/commands";
 import { addShape } from "../scene/selection";
@@ -75,6 +69,28 @@ const Rail = styled.div`
         > div {
             flex-direction: row;
             flex-shrink: 0;
+        }
+    }
+`;
+
+// A rail button: the icon with its name under it, so nobody has to guess
+// what a picture means. Phones keep just the icons, in a row.
+const RailButton = styled(IconButton)`
+    width: 54px;
+    height: 46px;
+    flex-direction: column;
+    gap: 3px;
+
+    span {
+        font-size: 10px;
+        line-height: 1;
+        letter-spacing: 0.01em;
+    }
+    @media ${COMPACT} {
+        width: 40px;
+        height: 36px;
+        span {
+            display: none;
         }
     }
 `;
@@ -165,46 +181,27 @@ const Tile = styled.button`
     }
 `;
 
-type Icon = React.ComponentType<{ size?: number }>;
-
-const SHAPE_ICONS: Record<Primitive, Icon> = {
-    box: Cube,
-    sphere: Sphere,
-    cylinder: Cylinder,
-    cone: ConeIcon,
-    torus: TorusIcon,
-    plane: Square,
-    wedge: WedgeIcon,
-    roof: RoofIcon,
-    pyramid: PyramidIcon,
-    halfSphere: HalfSphereIcon,
-    tube: TubeIcon,
-    polygon: Hexagon,
-    star: Star,
-    text: TextT,
-    paraboloid: ParaboloidIcon,
-};
 
 const PINNED: Primitive[] = ["box", "sphere", "cylinder"];
 
-const LIGHTS: { light: LightType; label: string; Icon: typeof Cube }[] = [
-    { light: "point", label: "Add point light", Icon: Lightbulb },
-    { light: "spot", label: "Add spot light", Icon: Flashlight },
-    { light: "directional", label: "Add sunlight", Icon: Sun },
+const LIGHTS: { light: LightType; label: string; name: string; Icon: typeof Cube }[] = [
+    { light: "point", label: "Add point light", name: "Lamp", Icon: Lightbulb },
+    { light: "spot", label: "Add spot light", name: "Spot", Icon: Flashlight },
+    { light: "directional", label: "Add sunlight", name: "Sun", Icon: Sun },
 ];
 
 // The precise arrows, for one axis at a time. Day to day the handles on the
 // selection do it: drag it to move, the boxes to resize, the knob to turn and
 // the arrow to lift.
-const TOOLS: { mode: TransformMode; label: string; Icon: typeof Cube }[] = [
-    { mode: "translate", label: "Move along one axis (W)", Icon: ArrowsOutCardinal },
-    { mode: "rotate", label: "Turn around one axis (E)", Icon: ArrowsClockwise },
-    { mode: "scale", label: "Stretch along one axis (R)", Icon: ArrowsOut },
+const TOOLS: { mode: TransformMode; label: string; name: string; Icon: typeof Cube }[] = [
+    { mode: "translate", label: "Move along one axis (W)", name: "Move", Icon: ArrowsOutCardinal },
+    { mode: "rotate", label: "Turn around one axis (E)", name: "Turn", Icon: ArrowsClockwise },
+    { mode: "scale", label: "Stretch along one axis (R)", name: "Stretch", Icon: ArrowsOut },
 ];
 
-const VIEW_TOOLS: { tool: Tool; label: string; Icon: typeof Cube }[] = [
-    { tool: "workplane", label: "Workplane", Icon: GridFour },
-    { tool: "ruler", label: "Ruler", Icon: Ruler },
+const VIEW_TOOLS: { tool: Tool; label: string; name: string; Icon: typeof Cube }[] = [
+    { tool: "workplane", label: "Workplane: build on any face", name: "Plane", Icon: GridFour },
+    { tool: "ruler", label: "Ruler: measure between two points", name: "Ruler", Icon: Ruler },
 ];
 
 function ShapePicker({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
@@ -301,33 +298,29 @@ export function Toolbar() {
                 {PINNED.map((primitive) => {
                     const Icon = SHAPE_ICONS[primitive];
                     return (
-                        <IconButton key={primitive} $size={36} title={`Add ${primitive}`} onClick={() => addShape(primitive)}>
+                        <RailButton key={primitive} title={`Add ${primitive}`} onClick={() => addShape(primitive)}>
                             <Icon size={20} />
-                        </IconButton>
+                            <span>{primitive[0].toUpperCase() + primitive.slice(1)}</span>
+                        </RailButton>
                     );
                 })}
-                <IconButton
-                    $size={36}
-                    $active={!!picker}
-                    title="All shapes"
-                    aria-expanded={!!picker}
-                    onClick={(e) => setPicker(picker ? null : e.currentTarget)}
-                >
+                <RailButton $active={!!picker} title="All shapes" aria-expanded={!!picker} onClick={(e) => setPicker(picker ? null : e.currentTarget)}>
                     <DotsNine size={20} />
-                </IconButton>
+                    <span>More</span>
+                </RailButton>
                 {picker && <ShapePicker anchor={picker} onClose={() => setPicker(null)} />}
             </Group>
             <Group>
-                {LIGHTS.map(({ light, label, Icon }) => (
-                    <IconButton key={light} $size={36} title={label} onClick={() => run({ type: "addLight", light })}>
+                {LIGHTS.map(({ light, label, name, Icon }) => (
+                    <RailButton key={light} title={label} onClick={() => run({ type: "addLight", light })}>
                         <Icon size={20} />
-                    </IconButton>
+                        <span>{name}</span>
+                    </RailButton>
                 ))}
             </Group>
             {mode === "object" && (
                 <Group>
-                    <IconButton
-                        $size={36}
+                    <RailButton
                         $active={!!transformMode}
                         aria-pressed={!!transformMode}
                         title={transformMode ? "Hide the precise arrows" : "Precise arrows: move, turn or stretch along one axis"}
@@ -337,12 +330,12 @@ export function Toolbar() {
                         }}
                     >
                         <CrosshairSimple size={20} />
-                    </IconButton>
+                        <span>Precise</span>
+                    </RailButton>
                     {transformMode &&
-                        TOOLS.map(({ mode: m, label, Icon }) => (
-                            <IconButton
+                        TOOLS.map(({ mode: m, label, name, Icon }) => (
+                            <RailButton
                                 key={m}
-                                $size={36}
                                 $active={tool === "select" && transformMode === m}
                                 aria-pressed={transformMode === m}
                                 title={label}
@@ -352,29 +345,32 @@ export function Toolbar() {
                                 }}
                             >
                                 <Icon size={20} />
-                            </IconButton>
+                                <span>{name}</span>
+                            </RailButton>
                         ))}
-                    <IconButton
-                        $size={36}
+                    <RailButton
                         $active={snapOn}
                         aria-pressed={snapOn}
                         title={snapOn ? "Snapping on: moves in steps. Click to turn off" : "Snap to steps while moving"}
                         onClick={() => useScene.getState().setSnap({ enabled: !snapOn })}
                     >
                         <Magnet size={20} />
-                    </IconButton>
+                        <span>Snap</span>
+                    </RailButton>
                 </Group>
             )}
             <Group>
-                {VIEW_TOOLS.map(({ tool: t, label, Icon }) => (
-                    <IconButton key={t} $size={36} $active={tool === t} title={label} aria-pressed={tool === t} onClick={() => setTool(tool === t ? "select" : t)}>
+                {VIEW_TOOLS.map(({ tool: t, label, name, Icon }) => (
+                    <RailButton key={t} $active={tool === t} title={label} aria-pressed={tool === t} onClick={() => setTool(tool === t ? "select" : t)}>
                         <Icon size={20} />
-                    </IconButton>
+                        <span>{name}</span>
+                    </RailButton>
                 ))}
                 {workplane && (
-                    <IconButton $size={36} title="Reset workplane" onClick={() => setWorkplane(null)}>
+                    <RailButton title="Reset workplane" onClick={() => setWorkplane(null)}>
                         <ArrowCounterClockwise size={20} />
-                    </IconButton>
+                        <span>Reset</span>
+                    </RailButton>
                 )}
             </Group>
         </Rail>

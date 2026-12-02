@@ -238,8 +238,8 @@ test('keeps the inspector simple, with exact numbers in a section that stays ope
   await page.keyboard.press('Escape')
   await expect(page.getByText('Lighting', { exact: true })).toBeVisible()
   await expect(page.locator('select').filter({ hasText: 'Studio' }).last()).toHaveValue('studio')
-  // The scene panel can pick things by name, too.
-  await page.locator('select').first().selectOption({ label: 'Sphere' })
+  // The scene panel lists things by name, and picks them.
+  await page.getByRole('option', { name: 'Sphere', exact: true }).click()
 
   await page.getByRole('button', { name: 'Position, rotation and size' }).click()
   await expect(page.getByText('Position (m)')).toBeVisible()
