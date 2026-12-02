@@ -16,16 +16,8 @@ const IDEAS = ["A cozy cabin by a lake", "A robot that waves", "A tiny solar sys
 
 // The welcome, with a box to describe what to make next.
 const Greeting = styled.section`
-    position: relative;
-    isolation: isolate;
-    margin-bottom: 28px;
-    padding: 36px 36px 30px;
-    border-radius: 24px;
-    border: 1px solid var(--border);
-    background:
-        radial-gradient(520px 260px at 92% 0%, color-mix(in srgb, #a855f7 20%, transparent), transparent 70%),
-        radial-gradient(620px 300px at 0% 100%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%),
-        var(--surface);
+    margin-bottom: 36px;
+    padding: 24px 0 0;
     ${entering}
 
     .top {
@@ -47,8 +39,7 @@ const Greeting = styled.section`
         font-size: 16px;
     }
     @media (max-width: 640px) {
-        padding: 22px 18px 20px;
-        border-radius: 18px;
+        padding-top: 8px;
     }
 `;
 
@@ -57,21 +48,21 @@ const Ask = styled.form`
     display: flex;
     align-items: center;
     gap: 8px;
+    max-width: 720px;
     padding: 6px 6px 6px 16px;
-    border-radius: 16px;
+    border-radius: 12px;
     border: 1px solid var(--border-strong);
-    background: var(--bg);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    background: var(--surface);
     transition:
         border-color 0.15s ease,
         box-shadow 0.15s ease;
 
     &:focus-within {
         border-color: var(--accent);
-        box-shadow: 0 0 0 4px var(--accent-soft);
+        box-shadow: 0 0 0 3px var(--accent-soft);
     }
     > svg {
-        color: var(--accent);
+        color: var(--text-muted);
         flex-shrink: 0;
     }
     input {
@@ -87,10 +78,10 @@ const Ask = styled.form`
         height: 44px;
         padding: 0 18px;
         border: 0;
-        border-radius: 12px;
+        border-radius: 8px;
         background: var(--accent);
         color: var(--accent-text);
-        font-weight: 700;
+        font-weight: 600;
         white-space: nowrap;
     }
     button:disabled {
@@ -105,13 +96,13 @@ const Ideas = styled.div`
     margin-top: 12px;
 
     a {
-        height: 32px;
-        padding: 0 12px;
+        height: 30px;
+        padding: 0 10px;
         display: inline-flex;
         align-items: center;
-        border-radius: 999px;
+        border-radius: 8px;
         border: 1px solid var(--border);
-        background: color-mix(in srgb, var(--surface) 70%, transparent);
+        background: var(--surface);
         color: var(--text-muted);
         font-size: 13px;
         text-decoration: none;
@@ -121,7 +112,7 @@ const Ideas = styled.div`
     }
     a:hover {
         color: var(--text);
-        border-color: var(--accent);
+        border-color: var(--border-strong);
     }
 `;
 
@@ -130,24 +121,21 @@ const Continue = styled.a`
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     border: 1px solid var(--border);
-    border-radius: 18px;
+    border-radius: 14px;
     overflow: hidden;
     background: var(--surface);
     color: var(--text);
     text-decoration: none;
-    transition:
-        border-color 0.15s ease,
-        box-shadow 0.15s ease;
+    transition: border-color 0.15s ease;
     ${entering}
 
     &:hover {
         border-color: var(--border-strong);
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.12);
     }
     .art {
         position: relative;
         aspect-ratio: 2 / 1;
-        background: linear-gradient(160deg, var(--surface-raised), var(--surface-hover));
+        background: var(--surface-raised);
         display: grid;
         place-items: center;
         color: var(--text-faint);
@@ -174,11 +162,9 @@ const Continue = styled.a`
         min-width: 0;
     }
     .kicker {
-        color: var(--accent);
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
+        color: var(--text-muted);
+        font-size: 13px;
+        font-weight: 500;
     }
     b {
         font-size: 20px;
