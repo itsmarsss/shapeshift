@@ -6,7 +6,7 @@ import type { Light, SceneObject, Vec3 } from "@shapeshift/shared/scene/schema";
 import { useShallow } from "zustand/react/shallow";
 import { useCollab } from "../collab/session";
 import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
-import { CameraControls, Line, TransformControls } from "@react-three/drei";
+import { CameraControls, ContactShadows, Line, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
 import { useScene } from "../scene/store";
 import { SceneMesh, type MeshLook } from "./SceneMesh";
@@ -28,6 +28,7 @@ import { useGizmoColors } from "./GizmoTheme";
 import { useGizmoHands } from "./gizmoHands";
 import { startEditPoints, stopEditPoints } from "../scene/editPoints";
 import { cameraControls } from "./frame";
+import { worldBounds } from "../assistant/assistant";
 import { useHands } from "../hands/tracker";
 import { useHandHover } from "../hands/tracker";
 import { DPR, useSettings } from "../settings/store";
@@ -100,6 +101,20 @@ type ItemsProps = {
 };
 
 type MeshProps = ComponentProps<typeof SceneMesh>;
+
+// Where the soft ground shadow is drawn: under everything, with a little
+// room around it, and reaching as high as the tallest thing.
+function groundFor(objects: SceneObject[]) {
+    if (!objects.length) return { x: 0, z: 0, size: 10, height: 4 };
+    const box = new THREE.Box3();
+    for (const o of objects) {
+        const b = worldBounds(o);
+        box.expandByPoint(new THREE.Vector3(...b.min)).expandByPoint(new THREE.Vector3(...b.max));
+    }
+    const c = box.getCenter(new THREE.Vector3());
+    const s = box.getSize(new THREE.Vector3());
+    return { x: c.x, z: c.z, size: Math.min(80, Math.max(8, Math.max(s.x, s.z) * 1.8)), height: Math.max(2, box.max.y + 0.5) };
+}
 
 // The scene's objects and light markers. Lives inside the canvas so pressing
 // one can start a drag; see useObjectDrag.
@@ -225,8 +240,12 @@ export function Viewport() {
 
     const settings = useSettings();
     const colors = SCENE_COLORS[useResolvedTheme()];
+    // Crisp directional shadows are for Preview; a soft shadow under each
+    // thing (ContactShadows) is always there, so shapes look grounded while
+    // building too.
     const shadows = mode === "render" && settings.shadows;
     const editing = mode !== "render";
+    const ground = useMemo(() => groundFor(objects), [objects]);
     const selectedObject = objects.find((o) => o.id === selectedId);
     const selectedLight = lights.find((l) => l.id === selectedId);
     const selectedObjects = objects.filter((o) => selectedIds.includes(o.id));
@@ -288,9 +307,10 @@ export function Viewport() {
                 if (useScene.getState().mode === "edit") stopEditPoints();
                 else select(null);
             }}
+            // Transparent, over the backdrop gradient the Stage draws.
+            gl={{ alpha: true }}
             style={{ position: "absolute", inset: 0 }}
         >
-            <color attach="background" args={[colors.background]} />
             <fog attach="fog" args={[colors.background, 25, 90]} />
             <hemisphereLight args={["#ffffff", colors.ground, studio ? 0.7 : 0.35]} />
             {studio && (
@@ -349,6 +369,12 @@ export function Viewport() {
                     <planeGeometry args={[200, 200]} />
                     <shadowMaterial opacity={0.35} />
                 </mesh>
+            )}
+            {settings.shadows && objects.length > 0 && (
+                // Just under the ground: its blur pass draws a quad at the
+                // world origin from a camera at this spot looking up, so from
+                // above the ground the pass would see nothing.
+                <ContactShadows position={[ground.x, -0.01, ground.z]} scale={ground.size} far={ground.height} resolution={512} blur={2.2} opacity={colors === SCENE_COLORS.dark ? 0.6 : 0.4} />
             )}
 
             {mode === "edit" && selectedObject && <EditOverlay object={selectedObject} gizmoBusy={gizmoBusy} />}

@@ -99,7 +99,10 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
     const units = useSettings((s) => s.units);
     const snap = useScene((s) => s.snap);
     const palette = usePalette();
-    const handleColor = useResolvedTheme() === "dark" ? "#e6e7ea" : "#3a3d44";
+    // White with a dark edge, like a design tool's, so they read on any shape.
+    const dark = useResolvedTheme() === "dark";
+    const edgeColor = dark ? "#c8ccd4" : "#3a3d44";
+    const fillColor = dark ? "#f4f5f7" : "#ffffff";
     const [hovered, setHovered] = useState<string | null>(null);
     const [dragging, setDragging] = useState<string | null>(null);
     // How far a turn or lift has gone, shown beside its handle.
@@ -332,6 +335,9 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
 
     const sizing = (id: string | null) => id !== null && kindOf(id) === "size";
     const showSizes = sizing(hovered) || sizing(dragging);
+    // Only the lengths the handle in hand changes.
+    const sizeHandle = HANDLES.find((h) => h.id === (dragging ?? hovered) && h.kind === "size");
+    const showAxis = (i: 0 | 1 | 2) => !!sizeHandle && sizeHandle.dir[i] !== 0;
     const c = box.getCenter(new THREE.Vector3());
     const turning = hovered === "turn" || dragging === "turn";
     const uc = upBox.getCenter(new THREE.Vector3());
@@ -365,8 +371,13 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
                 }}
                 onClick={(e) => e.stopPropagation()}
             >
-                {h.kind === "lift" ? <coneGeometry args={[0.75, 1.9, 20]} /> : h.kind === "turn" ? <sphereGeometry args={[0.85, 20, 14]} /> : <boxGeometry args={[1, 1, 1]} />}
-                <meshBasicMaterial color={lit || (h.kind !== "size" && !active) ? palette.accent : handleColor} depthTest={false} />
+                {h.kind === "lift" ? <coneGeometry args={[0.7, 1.8, 20]} /> : h.kind === "turn" ? <sphereGeometry args={[0.8, 20, 14]} /> : <boxGeometry args={[0.9, 0.9, 0.9]} />}
+                <meshBasicMaterial color={lit || h.kind !== "size" ? palette.accent : fillColor} depthTest={false} />
+                {/* The edge: the same shape a little bigger, drawn inside out. */}
+                <mesh scale={1.3} renderOrder={4} raycast={() => null}>
+                    {h.kind === "lift" ? <coneGeometry args={[0.7, 1.8, 20]} /> : h.kind === "turn" ? <sphereGeometry args={[0.8, 20, 14]} /> : <boxGeometry args={[0.9, 0.9, 0.9]} />}
+                    <meshBasicMaterial color={lit || h.kind !== "size" ? fillColor : edgeColor} side={THREE.BackSide} depthTest={false} />
+                </mesh>
             </mesh>
         );
     };
@@ -389,15 +400,21 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
                 <group ref={group}>{HANDLES.filter((h) => h.kind === "size").map(handleMesh)}</group>
                 {showSizes && (
                     <>
-                        <Html position={[c.x, box.min.y, box.max.z]} center zIndexRange={[14, 0]} pointerEvents="none">
-                            <div style={label}>{formatLength(size.x, units)}</div>
-                        </Html>
-                        <Html position={[box.max.x, box.min.y, c.z]} center zIndexRange={[14, 0]} pointerEvents="none">
-                            <div style={label}>{formatLength(size.z, units)}</div>
-                        </Html>
-                        <Html position={[box.max.x, c.y, box.max.z]} center zIndexRange={[14, 0]} pointerEvents="none">
-                            <div style={label}>{formatLength(size.y, units)}</div>
-                        </Html>
+                        {showAxis(0) && (
+                            <Html position={[c.x, box.min.y, box.max.z]} center zIndexRange={[14, 0]} pointerEvents="none">
+                                <div style={label}>{formatLength(size.x, units)}</div>
+                            </Html>
+                        )}
+                        {showAxis(2) && (
+                            <Html position={[box.max.x, box.min.y, c.z]} center zIndexRange={[14, 0]} pointerEvents="none">
+                                <div style={label}>{formatLength(size.z, units)}</div>
+                            </Html>
+                        )}
+                        {showAxis(1) && (
+                            <Html position={[box.max.x, c.y, box.max.z]} center zIndexRange={[14, 0]} pointerEvents="none">
+                                <div style={label}>{formatLength(size.y, units)}</div>
+                            </Html>
+                        )}
                     </>
                 )}
             </group>

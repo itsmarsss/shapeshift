@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { CameraControls } from "@react-three/drei";
+import { CameraControls, ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
 import type { SceneDoc } from "@shapeshift/shared/scene/schema";
 import { worldBounds } from "../assistant/assistant";
@@ -85,6 +85,7 @@ function Scene({ doc, look }: { doc: SceneDoc; look: SceneLook }) {
                 <planeGeometry args={[200, 200]} />
                 <shadowMaterial opacity={0.35} />
             </mesh>
+            {look === "editor" && objects.length > 0 && <ContactShadows position={[0, -0.01, 0]} scale={24} far={6} resolution={256} blur={2.2} opacity={0.4} />}
             <CameraControls makeDefault />
             <Frame doc={doc} />
         </>
