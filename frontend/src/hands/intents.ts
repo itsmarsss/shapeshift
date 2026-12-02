@@ -42,7 +42,10 @@ export class IntentTracker {
     update(hands: HandState[]): Intent[] {
         const intents: Intent[] = [];
         // Left first, so the angle between the hands is measured the same way every frame.
-        const pinching = hands.filter((h) => h.pinching).sort((a, b) => (a.handedness < b.handedness ? -1 : 1));
+        // A pinch that began off the edge of the screen can't be aimed at
+        // anything, and a resting hand half out of the picture mustn't join
+        // in as a second hand.
+        const pinching = hands.filter((h) => h.pinching && !h.offscreen).sort((a, b) => (a.handedness < b.handedness ? -1 : 1));
 
         if (pinching.length >= 2) {
             for (const h of pinching) this.used.set(h.handedness, h.pinchId);

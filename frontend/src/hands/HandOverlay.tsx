@@ -22,8 +22,12 @@ const Cursor = styled.div`
     left: 0;
     top: 0;
     display: none;
-    // A short glide, so a snap onto a button or shape shows as a movement.
+    // A short glide, so a snap onto a button or shape shows as a movement;
+    // none while pinching, when every millisecond of lag shows.
     transition: translate 70ms ease-out;
+    &[data-state="active"] {
+        transition: none;
+    }
 
     i {
         position: absolute;

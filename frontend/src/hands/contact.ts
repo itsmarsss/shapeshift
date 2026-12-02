@@ -35,6 +35,14 @@ export type ContactLimits = {
 
 const CLOSE_DROP = 0.7;
 const CLOSE_WINDOW_MS = 400;
+// The quick-close rule needs a few frames of history, so one noisy frame as
+// a hand comes into view can't stand in for a fall.
+const CLOSE_MIN_SAMPLES = 3;
+// A change this clear-cut (well under start, or well over the release level)
+// counts at once instead of after `confirm` frames: a frame less of lag on
+// every deliberate pinch, with the two-frame check kept for marginal ones.
+const DECISIVE_CLOSE = 0.7;
+const DECISIVE_OPEN = 1.4;
 
 export class Contact {
     touching = false;
@@ -53,15 +61,19 @@ export class Contact {
         this.recent = this.recent.filter((r) => time - r.time <= CLOSE_WINDOW_MS);
         this.recent.push({ time, ratio });
         let flipping: boolean;
+        let decisive: boolean;
         if (this.touching) {
             this.tightest = Math.min(this.tightest, ratio);
-            flipping = ratio > Math.max(end * scale, this.tightest + gap * scale);
+            const release = Math.max(end * scale, this.tightest + gap * scale);
+            flipping = ratio > release;
+            decisive = ratio > release * DECISIVE_OPEN;
         } else {
             const peak = Math.max(...this.recent.map((r) => r.ratio));
-            flipping = ratio < start * scale || (ratio < loose * scale && ratio < peak * CLOSE_DROP);
+            flipping = ratio < start * scale || (this.recent.length >= CLOSE_MIN_SAMPLES && ratio < loose * scale && ratio < peak * CLOSE_DROP);
+            decisive = ratio < start * scale * DECISIVE_CLOSE;
         }
         this.streak = flipping ? this.streak + 1 : 0;
-        if (this.streak >= confirm) {
+        if (this.streak >= confirm || (flipping && decisive)) {
             this.touching = !this.touching;
             this.streak = 0;
             this.tightest = ratio;
