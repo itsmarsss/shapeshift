@@ -91,9 +91,10 @@ for (const theme of ['light', 'dark'] as const) {
     })
     await open(page, '/edit?record&template=snowman')
     await page.getByTitle('Turn on hand control').click()
-    await expect(page.getByTitle('Replay a recording')).toBeVisible({ timeout: 150_000 })
+    await expect(page.getByRole('button', { name: 'Readings' })).toBeVisible({ timeout: 150_000 })
+    await page.getByRole('button', { name: 'Readings' }).click()
     const chooser = page.waitForEvent('filechooser')
-    await page.getByTitle('Replay a recording').click()
+    await page.getByTitle('Replay a saved file').click()
     await (await chooser).setFiles({ name: 'hands.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(held)) })
     // The fake camera's test pattern isn't worth showing.
     await page.addStyleTag({ content: 'div:has(> div > canvas[width="424"]) { display: none !important; }' })
@@ -123,9 +124,13 @@ for (const theme of ['light', 'dark'] as const) {
   test(`shapes ${theme}`, async ({ browser }) => {
     const page = await person(browser, theme)
     await open(page, '/edit?template=house')
-    await page.getByTitle('Inspector').click()
-    // Just the tree's leaves, picked from the list.
-    await page.locator('select').first().selectOption({ label: 'Leaves' })
+    // Just the tree's leaves, picked from the scene's list (the panel is
+    // docked open; the button would close it).
+    const leaves = page.getByRole('option', { name: 'Leaves', exact: true })
+    if (!(await leaves.isVisible())) await page.getByTitle('Inspector').click()
+    await leaves.click()
+    // Off the panel, so nothing shows a tooltip.
+    await page.mouse.move(600, 650)
     await page.waitForTimeout(1500)
     await page.screenshot({ path: `${OUT}/shapes-${theme}.png`, clip: { x: 0, y: 48, ...CLIP } })
   })
@@ -134,6 +139,7 @@ for (const theme of ['light', 'dark'] as const) {
     const host = await person(browser, theme)
     await open(host, '/edit?template=cabin')
     await host.getByTitle('Share a live link to this scene').click()
+    await host.getByRole('button', { name: 'Start a live room' }).click()
     await expect(host).toHaveURL(/room=/)
     const guests = [await person(browser, theme), await person(browser, theme)]
     for (const guest of guests) {

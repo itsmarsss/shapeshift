@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { shimmer } from "../ui/keyframes";
 import styled from "styled-components";
 import { Dialog } from "../account/Dialog";
 import { useScene } from "../scene/store";
@@ -41,6 +42,13 @@ const Card = styled.button`
         display: block;
         object-fit: cover;
         background: var(--surface-raised);
+    }
+    // Pictures are drawn one after another when the dialog opens; a sweep of
+    // light says one is on its way rather than missing.
+    .blank {
+        background: linear-gradient(90deg, var(--surface-raised) 25%, var(--surface-hover) 50%, var(--surface-raised) 75%);
+        background-size: 200% 100%;
+        animation: ${shimmer} 1.4s linear infinite;
     }
     div {
         padding: 8px 10px 10px;
