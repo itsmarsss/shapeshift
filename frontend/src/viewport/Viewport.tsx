@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { useTimeline } from "../scene/timeline";
 import { transformCommand } from "../scene/autokey";
 import type { Pose } from "../scene/animation";
-import type { Light, SceneObject, Vec3 } from "@shapeshift/shared/scene/schema";
+import type { Environment, Light, SceneObject, Vec3 } from "@shapeshift/shared/scene/schema";
 import { useShallow } from "zustand/react/shallow";
 import { useCollab } from "../collab/session";
 import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -29,6 +29,7 @@ import { useGizmoHands } from "./gizmoHands";
 import { startEditPoints, stopEditPoints } from "../scene/editPoints";
 import { cameraControls } from "./frame";
 import { worldBounds } from "../assistant/assistant";
+import { useRichLighting } from "./gpu";
 import { useHands } from "../hands/tracker";
 import { useHandHover } from "../hands/tracker";
 import { DPR, useSettings } from "../settings/store";
@@ -101,6 +102,22 @@ type ItemsProps = {
 };
 
 type MeshProps = ComponentProps<typeof SceneMesh>;
+
+// The soft shadow under everything. Just under the ground: drei's blur pass
+// draws a quad at the world origin from a camera at this spot looking up, so
+// from above the ground the pass would see nothing.
+function GroundShadow({ ground, quality, dark }: { ground: ReturnType<typeof groundFor>; quality: string; dark: boolean }) {
+    if (!useRichLighting(quality)) return null;
+    return <ContactShadows position={[ground.x, -0.01, ground.z]} scale={ground.size} far={ground.height} resolution={512} blur={2.2} opacity={dark ? 0.6 : 0.4} />;
+}
+
+// The lighting environment, with the faint surround for "none" only where
+// the view can afford it.
+function Surround({ preset, quality }: { preset: Environment; quality: string }) {
+    const rich = useRichLighting(quality);
+    if (preset === "none" && !rich) return null;
+    return <SceneEnvironment preset={preset} />;
+}
 
 // Where the soft ground shadow is drawn: under everything, with a little
 // room around it, and reaching as high as the tallest thing.
@@ -335,7 +352,7 @@ export function Viewport() {
                 dollyToCursor={settings.zoomToCursor}
             />
             <CameraSettings />
-            <SceneEnvironment preset={environment} />
+            <Surround preset={environment} quality={settings.quality} />
             <SnapshotBridge />
             <CameraBridge />
             <PeerCursors />
@@ -370,12 +387,7 @@ export function Viewport() {
                     <shadowMaterial opacity={0.35} />
                 </mesh>
             )}
-            {settings.shadows && objects.length > 0 && (
-                // Just under the ground: its blur pass draws a quad at the
-                // world origin from a camera at this spot looking up, so from
-                // above the ground the pass would see nothing.
-                <ContactShadows position={[ground.x, -0.01, ground.z]} scale={ground.size} far={ground.height} resolution={512} blur={2.2} opacity={colors === SCENE_COLORS.dark ? 0.6 : 0.4} />
-            )}
+            {settings.shadows && objects.length > 0 && <GroundShadow ground={ground} quality={settings.quality} dark={colors === SCENE_COLORS.dark} />}
 
             {mode === "edit" && selectedObject && <EditOverlay object={selectedObject} gizmoBusy={gizmoBusy} />}
 
