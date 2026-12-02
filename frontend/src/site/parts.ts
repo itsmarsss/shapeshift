@@ -116,16 +116,11 @@ export const tile = css`
     background: var(--surface);
     color: var(--text);
     text-decoration: none;
-    transition:
-        border-color 0.15s ease,
-        box-shadow 0.15s ease,
-        transform 0.15s ease;
+    transition: border-color 0.15s ease;
     ${entering}
 
     &:hover {
         border-color: var(--border-strong);
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
-        transform: translateY(-2px);
     }
 `;
 
@@ -133,7 +128,7 @@ export const TileArt = styled.div`
     aspect-ratio: 4 / 3;
     display: grid;
     place-items: center;
-    background: linear-gradient(160deg, var(--surface-raised), var(--surface-hover));
+    background: var(--surface-raised);
     color: var(--text-faint);
     overflow: hidden;
 

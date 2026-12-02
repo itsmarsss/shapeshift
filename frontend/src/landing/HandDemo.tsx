@@ -46,14 +46,8 @@ const Section = styled.section`
 `;
 
 const Copy = styled.div`
-    .kicker {
-        color: var(--accent);
-        font-weight: 700;
-        font-size: 13px;
-        letter-spacing: 0.04em;
-    }
     h2 {
-        margin: 12px 0 14px;
+        margin: 0 0 14px;
         font-size: clamp(30px, 4vw, 46px);
         line-height: 1.05;
         letter-spacing: -0.035em;
@@ -124,11 +118,9 @@ const Button = styled.button`
 const Box = styled.div`
     position: relative;
     aspect-ratio: 16 / 10;
-    border-radius: 24px;
-    border: 1px solid var(--border-strong);
-    background:
-        radial-gradient(500px 260px at 50% 100%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
-        linear-gradient(170deg, var(--surface), var(--surface-raised));
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--surface-raised);
     overflow: hidden;
 
     &[data-full] {
@@ -199,10 +191,10 @@ const Status = styled.div`
     translate: -50% 0;
     max-width: calc(100% - 32px);
     padding: 8px 14px;
-    border-radius: 999px;
+    border-radius: 10px;
     background: var(--surface);
-    border: 1px solid var(--border-strong);
-    font-weight: 600;
+    border: 1px solid var(--border);
+    font-weight: 500;
     font-size: 13px;
     text-align: center;
 `;
@@ -326,7 +318,6 @@ export function HandDemo() {
     return (
         <Section aria-label="Try hand tracking">
             <Copy>
-                <span className="kicker">TRY IT NOW</span>
                 <h2>Your webcam is the controller</h2>
                 <p>Turn on your camera and play with a few shapes, right here. It's the same tracking the editor uses.</p>
                 <Guide>
