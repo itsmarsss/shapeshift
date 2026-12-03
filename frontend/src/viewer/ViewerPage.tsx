@@ -59,9 +59,16 @@ const Action = styled(SiteAction)`
     gap: 6px;
     font-weight: 500;
 
+    // On a phone only the main action keeps a word, and a short one.
+    .short {
+        display: none;
+    }
     @media (max-width: 520px) {
         span {
             display: none;
+        }
+        &[data-main] .short {
+            display: inline;
         }
     }
 `;
@@ -202,9 +209,10 @@ export default function ViewerPage({ slug, sample }: { slug?: string; sample?: s
                         <small>{shared ? (shared.author ? `by ${shared.author}` : "Shared scene") : error ? "" : "Loading…"}</small>
                     </div>
                     {shared && (
-                        <Action as="button" type="button" $primary onClick={() => remixDoc(shared.doc)} title="Copy this scene into your own editor">
+                        <Action as="button" type="button" $primary data-main onClick={() => remixDoc(shared.doc)} title="Copy this scene into your own editor">
                             <Copy size={16} />
                             <span>Remix in ShapeShift</span>
+                            <span className="short">Remix</span>
                         </Action>
                     )}
                     {shared && slug && (
