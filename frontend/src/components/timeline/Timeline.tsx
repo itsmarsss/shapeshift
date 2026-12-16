@@ -35,6 +35,12 @@ const Root = styled(Panel)`
         flex-wrap: wrap;
         row-gap: 6px;
     }
+
+    // On a narrow window the track gives up its room first, so the buttons on
+    // either side always stay in view.
+    > * {
+        flex-shrink: 0;
+    }
 `;
 
 const Controls = styled.div`
@@ -50,7 +56,7 @@ const PlayButton = styled.button`
     border: 0;
     display: grid;
     place-items: center;
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--accent-text);
 
     &:hover {
@@ -60,6 +66,8 @@ const PlayButton = styled.button`
 
 const Clock = styled.div`
     width: 86px;
+    min-width: 64px;
+    flex-shrink: 1;
     font-variant-numeric: tabular-nums;
     color: var(--text-muted);
     font-size: 12px;
@@ -80,7 +88,7 @@ const Track = styled.div`
         order: 5;
         flex-basis: 100%;
     }
-    min-width: 120px;
+    min-width: 80px;
     height: 54px;
     border-radius: var(--radius);
     background: var(--bg);
