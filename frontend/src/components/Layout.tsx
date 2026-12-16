@@ -133,8 +133,7 @@ const Note = styled.div`
     left: 50%;
     bottom: calc(var(--gap) + var(--bottom-offset, 0px) + env(safe-area-inset-bottom, 0px));
     translate: -50% 0;
-    // Above dialogs (1000), so an Undo after a dialog's own action shows.
-    z-index: 1050;
+    z-index: 95;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -150,9 +149,11 @@ const Note = styled.div`
         bottom: calc(var(--gap) + 56px + var(--bottom-offset, 0px) + env(safe-area-inset-bottom, 0px));
     }
 
-    // With a dialog open the note moves to the top, clear of the dialog's
-    // buttons along its bottom.
+    // With a dialog open the note goes over it (dialogs sit at 1000), so an
+    // Undo after the dialog's own action shows, and moves to the top, clear
+    // of the dialog's buttons along its bottom. Otherwise it stays under menus.
     body:has([role="dialog"][aria-modal="true"]) & {
+        z-index: 1050;
         top: calc(var(--gap) + env(safe-area-inset-top, 0px));
         bottom: auto;
     }
