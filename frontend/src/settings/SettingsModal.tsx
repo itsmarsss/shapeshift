@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import styled from "styled-components";
 import { Modal } from "../components/Modal";
 import { BookOpen, Cube, Database, Hand, Keyboard, Monitor, PencilSimple, Sparkle, X } from "@phosphor-icons/react";
@@ -10,6 +10,14 @@ import { useSettings, type Settings } from "./store";
 import { Button, IconButton, Segment, Segmented, Select } from "../components/ui";
 
 const PHONE = "(max-width: 560px)";
+
+// On a phone the tabs wrap in rows instead of running down the side.
+const watchPhone = (change: () => void) => {
+    const mq = window.matchMedia(PHONE);
+    mq.addEventListener("change", change);
+    return () => mq.removeEventListener("change", change);
+};
+const usePhone = () => useSyncExternalStore(watchPhone, () => window.matchMedia(PHONE).matches);
 
 // A fixed height on wide screens, so switching tabs doesn't make it jump. On a
 // phone it's only as tall as what's in it.
@@ -701,6 +709,7 @@ export function SettingsModal() {
     const close = useCallback(() => setOpen(false), [setOpen]);
     const nav = useRef<HTMLDivElement>(null);
     const id = useId();
+    const phone = usePhone();
 
     if (!open) return null;
     const current = SECTIONS.find((s) => s.id === section)!;
@@ -721,7 +730,7 @@ export function SettingsModal() {
         <Dialog label="Settings" onClose={close}>
             <Side>
                 <NavTitle id={`${id}-title`}>Settings</NavTitle>
-                <Nav ref={nav} role="tablist" aria-orientation="vertical" aria-labelledby={`${id}-title`} onKeyDown={onNavKey}>
+                <Nav ref={nav} role="tablist" aria-orientation={phone ? "horizontal" : "vertical"} aria-labelledby={`${id}-title`} onKeyDown={onNavKey}>
                     {SECTIONS.map(({ id: tab, label, Icon }) => (
                         <NavItem
                             key={tab}
