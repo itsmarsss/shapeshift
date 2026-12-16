@@ -10,15 +10,20 @@ const BACKUP_KEY = "shapeshift-scene-backup";
 
 export function startAutosave() {
     let saved: string | null = null;
+    let readable = true;
     try {
         saved = localStorage.getItem(KEY);
         const doc = saved ? parseSceneFile(saved) : null;
         if (doc) useScene.getState().load(doc);
+        else if (saved) readable = false;
     } catch {
+        readable = false;
+    }
+    if (!readable && saved) {
         // Removed first so the copy has room even when storage is nearly full.
         try {
             localStorage.removeItem(KEY);
-            if (saved) localStorage.setItem(BACKUP_KEY, saved);
+            localStorage.setItem(BACKUP_KEY, saved);
         } catch {
             // Storage is unavailable; nothing more to do.
         }
