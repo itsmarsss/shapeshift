@@ -15,6 +15,8 @@ function env(run: (...args: unknown[]) => unknown, limited = false) {
         CHAT_LIMITER: { limit: vi.fn(async () => ({ success: !limited })) },
         AGENT_MODEL: "claude-opus-5-5",
         AGENT_EFFORT: "medium",
+        // The all-visitors daily ceiling has its own tests (usage.test.ts).
+        GUEST_DAILY_PROMPTS: "1000",
     } as unknown as Env;
 }
 
