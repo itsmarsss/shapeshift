@@ -1,8 +1,15 @@
 import { useEffect } from "react";
 import styled from "styled-components";
 import { Compass } from "@phosphor-icons/react";
+import { seemsSignedIn } from "../account/store";
 import { SiteShell } from "./SiteShell";
 import { Container, Empty, PrimaryAction, SecondaryAction } from "./parts";
+
+const Title = styled.h1`
+    margin: 0;
+    color: var(--text);
+    font-size: 20px;
+`;
 
 const Actions = styled.div`
     display: flex;
@@ -23,10 +30,10 @@ export default function NotFound() {
             <Container>
                 <Empty>
                     <Compass size={32} />
-                    <h1 style={{ margin: 0, fontSize: 20 }}>We couldn't find that page</h1>
+                    <Title>We couldn't find that page</Title>
                     The link may have a typo, or the page has moved.
                     <Actions>
-                        <PrimaryAction href="/edit">Start creating</PrimaryAction>
+                        <PrimaryAction href="/edit">{seemsSignedIn() ? "Open editor" : "Start creating"}</PrimaryAction>
                         <SecondaryAction href="/explore">Explore</SecondaryAction>
                         <SecondaryAction href="/">Home</SecondaryAction>
                     </Actions>
