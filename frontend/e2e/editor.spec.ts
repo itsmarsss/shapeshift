@@ -444,7 +444,7 @@ test('greets visitors without an account with the landing page', async ({ page }
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Build in 3D')
   // Followed by address rather than clicked: the 3D hero keeps CI's software
   // graphics too busy for a click to land in time.
-  await expect(page.getByRole('link', { name: /Start creating, free/ })).toHaveAttribute('href', '/edit')
+  await expect(page.getByRole('main').getByRole('link', { name: 'Start creating' }).first()).toHaveAttribute('href', '/edit')
   await page.goto('/edit')
   await expect(page.getByTitle('Add box')).toBeVisible()
 })
