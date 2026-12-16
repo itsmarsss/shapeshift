@@ -29,6 +29,27 @@ export function viewportCanvas() {
     return canvas;
 }
 
+// Draws the scene from cameras of its own at a fixed size, for the spinning
+// clip. `frame` hands the picture to `paint` in the same task it was drawn, which is
+// the only time a WebGL canvas can be read without keeping every frame.
+export type ClipSession = {
+    // The view's field of view, in degrees up and down.
+    fov: number;
+    frame(position: [number, number, number], target: [number, number, number], paint: (picture: CanvasImageSource) => void): void;
+    stop(): void;
+};
+export type ClipStarter = (width: number, height: number) => ClipSession | null;
+
+let clipStarter: ClipStarter | null = null;
+
+export function setClipStarter(next: ClipStarter | null) {
+    clipStarter = next;
+}
+
+export function startClipSession(width: number, height: number) {
+    return clipStarter ? clipStarter(width, height) : null;
+}
+
 export function setSnapshotTaker(next: Taker | null) {
     taker = next;
 }

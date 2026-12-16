@@ -31,6 +31,7 @@ import {
     UserCircle,
     SlidersHorizontal,
     TrayArrowDown,
+    VideoCamera,
 } from "@phosphor-icons/react";
 import { useScene } from "../scene/store";
 import { download, exportGLB, exportName, importModel, parseSceneFile, saveSceneFile } from "../scene/io";
@@ -50,6 +51,7 @@ import { useTimeline } from "../scene/timeline";
 import { COMPACT, MEDIUM, useCompact } from "../ui/compact";
 import { track } from "../telemetry";
 import { shortcut } from "../ui/keys";
+import { openSpinClip, useSpinClip } from "../scene/spinClip";
 
 const Bar = styled.div`
     height: var(--topbar);
@@ -405,6 +407,7 @@ function MoreMenu({ items, label }: { items: MenuEntry[]; label?: string }) {
 }
 
 const PrintDialog = lazy(() => import("./PrintDialog"));
+const SpinClipDialog = lazy(() => import("./SpinClipDialog"));
 
 // Renders the current view at twice the screen's resolution, without editor
 // overlays, and downloads it as a PNG.
@@ -435,6 +438,7 @@ export function Topbar() {
     const setHands = useHands((s) => s.setEnabled);
     const [printing, setPrinting] = useState(false);
     const [confirmingNew, setConfirmingNew] = useState(false);
+    const clipOpen = useSpinClip((s) => s.open);
     const signedIn = useAccount((s) => s.user !== null);
     const plan = useAccount((s) => s.user?.plan);
     const cloudId = useAccount((s) => s.cloudId);
@@ -494,6 +498,7 @@ export function Topbar() {
         { label: "Import model", icon: <TrayArrowDown size={18} />, onClick: () => importRef.current?.click() },
         "-",
         { label: "Save image", icon: <Camera size={18} />, onClick: saveImage, ...needsShapes },
+        { label: "Make a spinning clip", icon: <VideoCamera size={18} />, onClick: openSpinClip, ...needsShapes },
         { label: "Download for other 3D apps (.glb)", icon: <Export size={18} />, onClick: () => exportGLB(useScene.getState().doc), ...needsShapes },
         { label: "Export for 3D printing", icon: <Printer size={18} />, onClick: () => setPrinting(true) },
         "-",
@@ -548,6 +553,11 @@ export function Topbar() {
                 {printing && (
                     <Suspense fallback={null}>
                         <PrintDialog onClose={() => setPrinting(false)} />
+                    </Suspense>
+                )}
+                {clipOpen && (
+                    <Suspense fallback={null}>
+                        <SpinClipDialog />
                     </Suspense>
                 )}
                 <input ref={importRef} type="file" accept=".glb,.gltf" hidden onChange={onImport} />
