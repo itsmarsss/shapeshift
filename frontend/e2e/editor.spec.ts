@@ -390,7 +390,7 @@ test('sends anonymous usage events until turned off in settings', async ({ page 
   expect(JSON.stringify(events)).not.toMatch(/@/)
 
   await page.getByTitle(/Settings/).click()
-  await page.getByRole('button', { name: 'Data' }).click()
+  await page.getByRole('tab', { name: 'Data' }).click()
   await page.locator('div').filter({ hasText: /^Share anonymous usage/ }).getByRole('switch').click()
   await page.keyboard.press('Escape')
   const sent = events.length

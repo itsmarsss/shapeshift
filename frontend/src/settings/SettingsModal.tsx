@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import styled from "styled-components";
 import { Modal } from "../components/Modal";
 import { Cube, Database, Hand, HandPointing, Keyboard, Monitor, PencilSimple, Sparkle, X } from "@phosphor-icons/react";
@@ -7,36 +7,35 @@ import { useModelChoice } from "../assistant/modelChoice";
 import { useUI } from "../ui/store";
 import { useHands } from "../hands/tracker";
 import { useSettings, type Settings } from "./store";
-import { Button, fadeEdges, IconButton, Segment, Segmented, Select } from "../components/ui";
-import { useScrollEdges } from "../ui/hooks";
+import { Button, IconButton, Segment, Segmented, Select } from "../components/ui";
 
+const PHONE = "(max-width: 560px)";
 
+// A fixed height on wide screens, so switching tabs doesn't make it jump. On a
+// phone it's only as tall as what's in it.
 const Dialog = styled(Modal)`
+    position: relative;
     width: min(760px, 100%);
     height: min(560px, 100%);
     max-height: 100%;
     display: grid;
     grid-template-columns: 190px 1fr;
 
-    @media (max-width: 560px) {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto 1fr;
+    @media ${PHONE} {
+        display: flex;
+        flex-direction: column;
+        height: auto;
     }
 `;
 
-const Nav = styled.nav`
+const Side = styled.div`
     padding: 12px 8px;
     border-right: 1px solid var(--border);
     background: var(--bg);
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
 
-    @media (max-width: 560px) {
-        flex-direction: row;
-        overflow-x: auto;
-        scrollbar-width: none;
-        ${fadeEdges}
+    @media ${PHONE} {
+        flex-shrink: 0;
+        padding: 10px 8px 8px;
         border-right: none;
         border-bottom: 1px solid var(--border);
     }
@@ -46,8 +45,32 @@ const NavTitle = styled.div`
     font-weight: 600;
     padding: 4px 10px 12px;
 
-    @media (max-width: 560px) {
-        display: none;
+    @media ${PHONE} {
+        // Leaves room for the Close button beside it.
+        padding: 6px 44px 10px 10px;
+    }
+`;
+
+// Down the side on wide screens; on a phone the tabs wrap so every name shows.
+const Nav = styled.div`
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    @media ${PHONE} {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+`;
+
+const Close = styled(IconButton)`
+    position: absolute;
+    top: 11px;
+    right: 10px;
+
+    @media ${PHONE} {
+        top: 10px;
+        right: 8px;
     }
 `;
 
@@ -78,12 +101,16 @@ const Main = styled.div`
 const Header = styled.div`
     display: flex;
     align-items: center;
-    justify-content: space-between;
     height: 52px;
-    padding: 0 10px 0 20px;
+    padding: 0 50px 0 20px;
     border-bottom: 1px solid var(--border);
     font-weight: 600;
     flex-shrink: 0;
+
+    // The selected tab already says where you are.
+    @media ${PHONE} {
+        display: none;
+    }
 `;
 
 const Body = styled.div`
@@ -111,6 +138,7 @@ const RowEl = styled.div`
     justify-content: space-between;
     gap: 16px;
     min-height: 44px;
+    padding: 6px 0;
 `;
 
 const RowText = styled.div`
@@ -122,6 +150,7 @@ const RowText = styled.div`
 const Hint = styled.span`
     color: var(--text-muted);
     font-size: 12px;
+    line-height: 1.4;
 `;
 
 const Control = styled.div`
@@ -168,6 +197,12 @@ const Value = styled.span`
 
 const Narrow = styled(Select)`
     width: 190px;
+`;
+
+// Red, with a border so it reads as a button and not a warning.
+const DangerButton = styled(Button).attrs({ $variant: "danger" as const })`
+    border-color: var(--border-strong);
+    font-weight: 500;
 `;
 
 // What a gesture does, in the gesture guide.
@@ -246,14 +281,22 @@ const Key = styled.kbd`
     color: var(--text-muted);
 `;
 
+// A row's label and hint, so the switch, slider or choice in it is read out
+// with its name.
+const RowLabel = createContext<{ "aria-labelledby"?: string; "aria-describedby"?: string }>({});
+
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+    const id = useId();
+    const names = { "aria-labelledby": `${id}-label`, "aria-describedby": hint ? `${id}-hint` : undefined };
     return (
         <RowEl>
             <RowText>
-                {label}
-                {hint && <Hint>{hint}</Hint>}
+                <span id={`${id}-label`}>{label}</span>
+                {hint && <Hint id={`${id}-hint`}>{hint}</Hint>}
             </RowText>
-            <Control>{children}</Control>
+            <Control>
+                <RowLabel.Provider value={names}>{children}</RowLabel.Provider>
+            </Control>
         </RowEl>
     );
 }
@@ -261,7 +304,8 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 function Toggle({ k }: { k: { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings] }) {
     const on = useSettings((s) => s[k]);
     const set = useSettings((s) => s.set);
-    return <SwitchEl type="button" role="switch" aria-checked={on} $on={on} onClick={() => set({ [k]: !on })} />;
+    const names = useContext(RowLabel);
+    return <SwitchEl type="button" role="switch" aria-checked={on} {...names} $on={on} onClick={() => set({ [k]: !on })} />;
 }
 
 function Slider({
@@ -279,9 +323,19 @@ function Slider({
 }) {
     const value = useSettings((s) => s[k]);
     const set = useSettings((s) => s.set);
+    const names = useContext(RowLabel);
     return (
         <>
-            <Range type="range" min={min} max={max} step={step} value={value} onChange={(e) => set({ [k]: Number(e.target.value) })} />
+            <Range
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={value}
+                {...names}
+                aria-valuetext={format(value)}
+                onChange={(e) => set({ [k]: Number(e.target.value) })}
+            />
             <Value>{format(value)}</Value>
         </>
     );
@@ -290,10 +344,11 @@ function Slider({
 function Choice<K extends keyof Settings>({ k, options }: { k: K; options: { value: Settings[K]; label: string }[] }) {
     const value = useSettings((s) => s[k]);
     const set = useSettings((s) => s.set);
+    const names = useContext(RowLabel);
     return (
-        <Segmented>
+        <Segmented role="group" {...names}>
             {options.map((o) => (
-                <Segment key={String(o.value)} type="button" $active={value === o.value} onClick={() => set({ [k]: o.value } as Partial<Settings>)}>
+                <Segment key={String(o.value)} type="button" $active={value === o.value} aria-pressed={value === o.value} onClick={() => set({ [k]: o.value } as Partial<Settings>)}>
                     {o.label}
                 </Segment>
             ))}
@@ -317,6 +372,7 @@ function CameraPicker() {
     const status = useHands((s) => s.status);
     const setEnabled = useHands((s) => s.setEnabled);
     const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+    const names = useContext(RowLabel);
 
     useEffect(() => {
         const load = () =>
@@ -331,6 +387,7 @@ function CameraPicker() {
 
     return (
         <Narrow
+            {...names}
             value={cameraId}
             onChange={async (e) => {
                 set({ cameraId: e.target.value });
@@ -352,16 +409,23 @@ function CameraPicker() {
 
 const mac = navigator.platform.toLowerCase().includes("mac");
 const MOD = mac ? "⌘" : "Ctrl";
+const ALT = mac ? "⌥" : "Alt";
 
+// "or" and "–" are words between the keys, not keys.
 const SHORTCUTS: [string, string[]][] = [
     ["Undo", [MOD, "Z"]],
-    ["Redo", [MOD, "Shift", "Z"]],
+    ["Redo", [MOD, "Shift", "Z", "or", MOD, "Y"]],
     ["Duplicate", [MOD, "D"]],
     ["Select all", [MOD, "A"]],
     ["Group", [MOD, "G"]],
     ["Ungroup", [MOD, "Shift", "G"]],
-    ["Delete", ["Delete"]],
+    ["Delete", ["Delete", "or", "Backspace"]],
     ["Deselect", ["Esc"]],
+    ["Move the selection along the floor", ["←", "↑", "→", "↓"]],
+    ["Move it 10 times as far", ["Shift", "Arrow"]],
+    ["Move it up or down", [ALT, "↑", "↓"]],
+    ["Drop the selection onto the floor", ["D"]],
+    ["Fit the view", ["F"]],
     ["Precise arrows: move, turn, stretch (again to hide)", ["W", "E", "R"]],
     ["Edit points of the selected shape", ["Enter"]],
     ["Preview (hold Space to peek)", ["P"]],
@@ -566,7 +630,7 @@ function Section({ id }: { id: SectionId }) {
                     {SHORTCUTS.map(([label, keys]) => (
                         <Row key={label} label={label}>
                             <Keys>
-                                {keys.map((k) => (k === "–" ? <span key={k}>–</span> : <Key key={k}>{k}</Key>))}
+                                {keys.map((k, i) => (k === "–" || k === "or" ? <span key={i}>{k}</span> : <Key key={i}>{k}</Key>))}
                             </Keys>
                         </Row>
                     ))}
@@ -575,12 +639,13 @@ function Section({ id }: { id: SectionId }) {
         case "data":
             return (
                 <Group>
-                    <Row label="Share anonymous usage" hint="Counts like how long a first creation takes and crash reports, with nothing that says who you are. Helps us make ShapeShift easier">
+                    <Row label="Share anonymous usage" hint="Counts like how long a first creation takes and crash reports, with nothing that says who you are. Helps us make ShapeShift easier.">
                         <Toggle k="shareUsage" />
                     </Row>
                     <Row label="Show the intro again">
                         <Button
                             type="button"
+                            $variant="outline"
                             onClick={() => {
                                 useUI.getState().setShowSettings(false);
                                 useUI.getState().setShowOnboarding(true);
@@ -592,6 +657,7 @@ function Section({ id }: { id: SectionId }) {
                     <Row label="Reset settings" hint="Puts every setting back to its default">
                         <Button
                             type="button"
+                            $variant="outline"
                             onClick={() => {
                                 if (confirm("Reset all settings?")) reset();
                             }}
@@ -600,9 +666,8 @@ function Section({ id }: { id: SectionId }) {
                         </Button>
                     </Row>
                     <Row label="Forget the saved scene" hint="Removes the autosaved copy from this browser">
-                        <Button
+                        <DangerButton
                             type="button"
-                            $variant="danger"
                             onClick={() => {
                                 if (!confirm("Remove the autosaved scene from this browser?")) return;
                                 try {
@@ -613,7 +678,7 @@ function Section({ id }: { id: SectionId }) {
                             }}
                         >
                             Forget
-                        </Button>
+                        </DangerButton>
                     </Row>
                 </Group>
             );
@@ -625,34 +690,56 @@ export function SettingsModal() {
     const setOpen = useUI((s) => s.setShowSettings);
     const [section, setSection] = useState<SectionId>("appearance");
     const close = useCallback(() => setOpen(false), [setOpen]);
-    const nav = useRef<HTMLElement>(null);
-    useScrollEdges(nav, open);
+    const nav = useRef<HTMLDivElement>(null);
+    const id = useId();
 
     if (!open) return null;
     const current = SECTIONS.find((s) => s.id === section)!;
 
+    // Arrow keys move between the tabs.
+    function onNavKey(e: KeyboardEvent) {
+        const at = SECTIONS.findIndex((s) => s.id === section);
+        const n = SECTIONS.length;
+        const moves: Record<string, number> = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: n - 1 };
+        if (!(e.key in moves)) return;
+        e.preventDefault();
+        const to = (moves[e.key] + n) % n;
+        setSection(SECTIONS[to].id);
+        nav.current?.querySelectorAll<HTMLElement>("[role=tab]")[to]?.focus();
+    }
+
     return (
         <Dialog label="Settings" onClose={close}>
-            <Nav ref={nav}>
-                <NavTitle>Settings</NavTitle>
-                {SECTIONS.map(({ id, label, Icon }) => (
-                    <NavItem key={id} type="button" $active={id === section} onClick={() => setSection(id)}>
-                        <Icon size={16} />
-                        {label}
-                    </NavItem>
-                ))}
-            </Nav>
+            <Side>
+                <NavTitle id={`${id}-title`}>Settings</NavTitle>
+                <Nav ref={nav} role="tablist" aria-orientation="vertical" aria-labelledby={`${id}-title`} onKeyDown={onNavKey}>
+                    {SECTIONS.map(({ id: tab, label, Icon }) => (
+                        <NavItem
+                            key={tab}
+                            type="button"
+                            role="tab"
+                            id={`${id}-tab-${tab}`}
+                            aria-selected={tab === section}
+                            aria-controls={`${id}-panel`}
+                            tabIndex={tab === section ? 0 : -1}
+                            $active={tab === section}
+                            onClick={() => setSection(tab)}
+                        >
+                            <Icon size={16} />
+                            {label}
+                        </NavItem>
+                    ))}
+                </Nav>
+            </Side>
             <Main>
-                <Header>
-                    {current.label}
-                    <IconButton title="Close" onClick={() => setOpen(false)}>
-                        <X size={16} />
-                    </IconButton>
-                </Header>
-                <Body>
+                <Header>{current.label}</Header>
+                <Body role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${section}`}>
                     <Section id={section} />
                 </Body>
             </Main>
+            <Close title="Close" onClick={close}>
+                <X size={16} />
+            </Close>
         </Dialog>
     );
 }
