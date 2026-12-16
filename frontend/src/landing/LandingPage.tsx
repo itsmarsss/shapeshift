@@ -1,9 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { EASE_OUT_CSS } from "../ui/motion";
-import styled, { keyframes } from "styled-components";
+import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from "react";
+import styled from "styled-components";
 import { ArrowRight, HandGrabbing, Microphone } from "@phosphor-icons/react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Story } from "./Story";
 import { HandDemo } from "./HandDemo";
 import { useAccount } from "../account/store";
@@ -13,6 +10,7 @@ import { useThumbnails } from "../scene/useThumbnails";
 import { editorLinks } from "../home/links";
 import { SiteShell } from "../site/SiteShell";
 import { PrimaryAction, SecondaryAction, appearing, entering } from "../site/parts";
+import { useReducedMotion } from "./motion";
 
 const HeroScene = lazy(() => import("./HeroScene"));
 
@@ -20,24 +18,22 @@ const template = (id: string) => buildTemplate(TEMPLATES.find((t) => t.id === id
 const libraryItem = (id: string) => libraryPreview(LIBRARY.find((i) => i.id === id)!);
 
 // What the hero's 3D window cycles through, each with a gesture and a
-// request that would make sense for it.
+// request that would make sense for it. No cabin: the story below is built
+// around it.
 const SHOWCASE = [
-    { doc: template("cabin"), grab: "Pinch to move a pine", say: "“Light up the windows”" },
     { doc: libraryItem("rocket"), grab: "Pinch to lift it off", say: "“Add a fourth fin”" },
     { doc: template("snowman"), grab: "Pinch to tip his hat", say: "“Give him a carrot nose”" },
     { doc: libraryItem("car"), grab: "Pinch to spin it round", say: "“Paint it blue”" },
 ];
 
-// The templates, in the order they're shown.
-const PICKS = ["cabin", "snowman", "house", "solar-system", "water", "product"].map((id) => TEMPLATES.find((t) => t.id === id)!);
+// The templates, in the order they're shown. The cabin goes last, since the
+// story has just shown it.
+const PICKS = ["solar-system", "snowman", "house", "water", "product", "cabin"].map((id) => TEMPLATES.find((t) => t.id === id)!);
 const SHOWCASE_MS = 7000;
 const FADE_MS = 350;
 
-const WAYS = ["your hands.", "your voice.", "a sentence.", "a mouse."];
-const WAY_MS = 2400;
-
 // clip rather than hidden, which would stop the story's sticky scene from sticking.
-const Wrap = styled.div`
+const Wrap = styled.main`
     overflow-x: clip;
 `;
 
@@ -82,24 +78,6 @@ const Copy = styled.div`
         color: var(--text-muted);
         font-size: 18px;
         line-height: 1.5;
-    }
-`;
-
-
-const swap = keyframes`
-    from {
-        opacity: 0;
-        transform: translateY(0.2em);
-    }
-`;
-
-// The changing end of the headline.
-const Way = styled.span`
-    display: block;
-    color: var(--accent);
-
-    @media (prefers-reduced-motion: no-preference) {
-        animation: ${swap} 0.35s ${EASE_OUT_CSS};
     }
 `;
 
@@ -280,9 +258,8 @@ const Samples = styled.a`
 // The last word: plain, on the page itself.
 const Closing = styled.section`
     width: min(1120px, 100%);
-    margin: 24px auto 0;
-    padding: 80px 24px 96px;
-    border-top: 1px solid var(--border);
+    margin: 0 auto;
+    padding: 72px 24px 96px;
     text-align: center;
 
     h2 {
@@ -306,27 +283,19 @@ const Closing = styled.section`
     }
 `;
 
-// Shows the four ways to build, one after another.
-function useCycle(count: number, ms: number) {
-    const [index, setIndex] = useState(0);
-    useEffect(() => {
-        const timer = setInterval(() => setIndex((i) => (i + 1) % count), ms);
-        return () => clearInterval(timer);
-    }, [count, ms]);
-    return index;
-}
-
 const at = (i: number) => ({ "--i": i }) as CSSProperties;
 
 // The front page for people without an account. Signed-in people get their
 // scenes instead (see App), and anyone can head straight into the editor.
 export default function LandingPage() {
     const user = useAccount((s) => s.user);
-    const way = useCycle(WAYS.length, WAY_MS);
-    // The hero fades out, swaps scene and fades back in.
+    const still = useReducedMotion();
+    // The hero fades out, swaps scene and fades back in, unless the visitor
+    // asked for less motion: then it stays on the first one.
     const [shown, setShown] = useState(0);
     const [fading, setFading] = useState(false);
     useEffect(() => {
+        if (still) return;
         let swap = 0;
         const timer = setInterval(() => {
             setFading(true);
@@ -338,8 +307,9 @@ export default function LandingPage() {
         return () => {
             clearInterval(timer);
             clearTimeout(swap);
+            setFading(false);
         };
-    }, []);
+    }, [still]);
     const docs = useMemo(() => PICKS.map(buildTemplate), []);
     const pictures = useThumbnails(docs, 480, 360);
 
@@ -351,42 +321,17 @@ export default function LandingPage() {
         document.title = "ShapeShift · Build in 3D with your hands";
     }, []);
 
-    // Sections rise into place as they scroll into view.
-    const wrap = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        const el = wrap.current;
-        if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        gsap.registerPlugin(ScrollTrigger);
-        const scroller = el.closest<HTMLElement>("[data-scroller]") ?? undefined;
-        const ctx = gsap.context(() => {
-            for (const target of gsap.utils.toArray<HTMLElement>("[data-reveal]")) {
-                gsap.from(target.children, {
-                    y: 48,
-                    opacity: 0,
-                    duration: 0.9,
-                    ease: "power3.out",
-                    stagger: 0.08,
-                    scrollTrigger: { trigger: target, scroller, start: "top 82%", once: true },
-                });
-            }
-        }, el);
-        return () => ctx.revert();
-    }, []);
-
     return (
         <SiteShell page="landing">
-            <Wrap ref={wrap}>
+            <Wrap>
                 <Hero>
                     <HeroInner>
                         <Copy>
-                            <h1>
-                                Build in 3D with
-                                <Way key={way}>{WAYS[way]}</Way>
-                            </h1>
+                            <h1>Build in 3D with your hands.</h1>
                             <p>ShapeShift is a 3D editor for everyone. Pinch to grab, say what you want and watch it appear, then print it, animate it or share it.</p>
                             <Ctas>
                                 <PrimaryAction href="/edit">
-                                    Start creating, free
+                                    Start creating
                                     <ArrowRight size={18} weight="bold" />
                                 </PrimaryAction>
                                 <SecondaryAction href="/explore">See what people made</SecondaryAction>
@@ -415,7 +360,7 @@ export default function LandingPage() {
                 <Story />
                 <HandDemo />
 
-                <Section data-reveal>
+                <Section>
                     <h2>Start from something</h2>
                     <p>Open a template and make it yours. Every piece stays editable.</p>
                     <Grid>
@@ -435,7 +380,7 @@ export default function LandingPage() {
                     </Samples>
                 </Section>
 
-                <Closing data-reveal>
+                <Closing>
                     <h2>Your first scene takes a minute.</h2>
                     <p>Free, in your browser, no account needed.</p>
                     <PrimaryAction href="/edit">
