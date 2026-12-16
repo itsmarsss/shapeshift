@@ -3,7 +3,7 @@ import styled from "styled-components";
 import { DownloadSimple } from "@phosphor-icons/react";
 import { Dialog } from "../account/Dialog";
 import { useScene } from "../scene/store";
-import { exportSTL, printableBounds } from "../scene/io";
+import { defaultPrintSize, exportSTL, printableBounds } from "../scene/io";
 import { Button, FieldLabel, Input, Segment, Segmented } from "./ui";
 
 const Section = styled.div`
@@ -74,7 +74,8 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
     const selectedIds = useScene((s) => s.selectedIds);
     const selectedObjects = selectedIds.filter((id) => doc.objects.some((o) => o.id === id));
     const [onlySelected, setOnlySelected] = useState(selectedObjects.length > 0);
-    const [size, setSize] = useState(100);
+    // Until a size is picked, it follows what's being printed.
+    const [picked, setSize] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
 
     const ids = onlySelected ? selectedObjects : [];
@@ -84,6 +85,7 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
         return { objects, extent: box.isEmpty() ? null : box.getSize(box.min.clone()) };
     }, [doc, key]);
     const longest = extent ? Math.max(extent.x, extent.y, extent.z) || 1 : 1;
+    const size = picked ?? (extent ? defaultPrintSize(longest) : 100);
     const scale = size / longest;
     const flat = objects.some((o) => o.geometry.type === "plane");
     const valid = objects.length > 0 && size >= 1 && size <= 2000;
