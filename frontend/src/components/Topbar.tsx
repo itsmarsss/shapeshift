@@ -39,7 +39,7 @@ import { useUI } from "../ui/store";
 import { toggleInspector, useInspectorVisible } from "../ui/inspector";
 import { useHands, warmUpHands } from "../hands/tracker";
 import { useSettings } from "../settings/store";
-import { Button, dropFocusAfterPress, IconButton, Menu } from "./ui";
+import { Button, dropFocusAfterPress, IconButton, Input, Menu } from "./ui";
 import { Dialog } from "../account/Dialog";
 import { toast } from "../ui/toast";
 import { frameScene } from "../viewport/frame";
@@ -87,7 +87,7 @@ const Bar = styled.div`
 `;
 
 // On phones the empty middle of the bar says which scene this is and that
-// it's saved.
+// it's saved. A cloud scene's name can be tapped to rename it.
 // It always takes the middle grid cell, so the buttons stay on the right;
 // only what's inside is hidden on bigger screens.
 const Title = styled.div`
@@ -95,14 +95,30 @@ const Title = styled.div`
     text-align: center;
     line-height: 1.2;
 
-    b,
+    > button,
     small {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
-    b {
+    > button {
+        max-width: 100%;
+        margin: 0 auto;
+        padding: 1px 6px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
         font-weight: 600;
+    }
+    > button:hover {
+        background: var(--surface-hover);
+    }
+    ${Input} {
+        height: 26px;
+        padding: 0 6px;
+        text-align: center;
     }
     small {
         color: var(--text-muted);
@@ -113,19 +129,74 @@ const Title = styled.div`
         display: none;
     }
     @media ${COMPACT} {
-        b,
-        small {
+        > * {
             display: block;
         }
     }
     // Too narrow to say anything useful between the buttons.
     @media (max-width: 400px) {
-        b,
-        small {
+        > * {
             display: none;
         }
     }
 `;
+
+// The cloud scene's name. Tapped, it becomes a field: Enter or tapping away
+// saves the new name, Escape keeps the old one.
+function SceneName({ id, title }: { id: string; title: string }) {
+    const [editing, setEditing] = useState(false);
+    const [draft, setDraft] = useState(title);
+    // Escape closes the field without saving, even if a blur follows.
+    const cancelled = useRef(false);
+    const shown = title || "Untitled scene";
+
+    async function finish() {
+        setEditing(false);
+        if (cancelled.current) return;
+        const name = draft.trim();
+        if (!name || name === title) return;
+        try {
+            await useAccount.getState().renameScene(id, name);
+        } catch {
+            toast("Couldn't rename the scene. Try again in a moment.");
+        }
+    }
+
+    if (editing) {
+        return (
+            <Input
+                autoFocus
+                value={draft}
+                maxLength={80}
+                aria-label="Scene name"
+                placeholder="Name this scene"
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={() => void finish()}
+                onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                        cancelled.current = true;
+                        setEditing(false);
+                    }
+                    if (e.key === "Enter") e.currentTarget.blur();
+                }}
+            />
+        );
+    }
+    return (
+        <button
+            type="button"
+            title="Rename"
+            onClick={() => {
+                cancelled.current = false;
+                setDraft(title);
+                setEditing(true);
+            }}
+        >
+            {shown}
+        </button>
+    );
+}
 
 // The "Start a new scene?" question.
 const Ask = styled.div`
@@ -497,7 +568,7 @@ export function Topbar() {
             {/* The middle stays clear on bigger screens: there are no modes to
                 switch between. Preview is the eye by the view cube. */}
             <Title>
-                {cloudId && <b>{cloudTitle || "Untitled scene"}</b>}
+                {cloudId && <SceneName id={cloudId} title={cloudTitle} />}
                 <small>{cloudId ? (saveState === "saving" ? "Saving…" : saveState === "error" ? "Not saved" : "Saved") : "Saved on this device"}</small>
             </Title>
             <Group $end>
