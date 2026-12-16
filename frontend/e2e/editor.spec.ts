@@ -119,7 +119,7 @@ test('exports a shape for 3D printing', async ({ page }) => {
   await expect(dialog).toContainText('50 × 50 × 50 mm')
   const download = page.waitForEvent('download')
   await dialog.getByRole('button', { name: 'Download STL' }).click()
-  expect((await download).suggestedFilename()).toBe('scene.stl')
+  expect((await download).suggestedFilename()).toBe('shapeshift-scene.stl')
 })
 
 test('offers a way to start on an empty scene', async ({ page }) => {
