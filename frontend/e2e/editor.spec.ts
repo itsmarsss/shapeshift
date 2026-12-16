@@ -134,7 +134,12 @@ test('offers a way to start on an empty scene', async ({ page }) => {
   await expect(card).toHaveCount(0)
   await page.getByTitle('Undo').click()
   await expect(card).toBeVisible()
-  await card.getByRole('button', { name: /Build a snowman for me/ }).click()
+  // The assistant panel starts open on a screen this wide, and while it's
+  // beside the card it is the one place to ask. Closed, the card offers it.
+  const snowman = card.getByRole('button', { name: /Build a snowman for me/ })
+  await expect(snowman).toHaveCount(0)
+  await page.getByTitle('Assistant', { exact: true }).click()
+  await snowman.click()
   await expect(page.getByText('Build a snowman with a hat and a carrot nose').first()).toBeVisible()
 })
 

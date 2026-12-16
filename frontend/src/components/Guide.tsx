@@ -83,10 +83,11 @@ export function Guide() {
             const el = find(guide.target);
             if (el && el.contains(e.target as Node)) hideGuide();
         };
-        // Enter in a guided text box sends it, which is pressing the control too.
+        // Enter in a guided text box sends it, which is pressing the control
+        // too. Shift+Enter only starts a new line, so the guide stays.
         const key = (e: KeyboardEvent) => {
             const el = find(guide.target);
-            if (e.key === "Escape" || (e.key === "Enter" && el && el.contains(e.target as Node))) hideGuide();
+            if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey && el && el.contains(e.target as Node))) hideGuide();
         };
         window.addEventListener("pointerdown", press, true);
         window.addEventListener("keydown", key);

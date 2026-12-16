@@ -325,7 +325,15 @@ export function FirstSteps() {
                                                 >
                                                     Start from a template
                                                 </Button>
-                                                <Button $variant="outline" onClick={() => location.assign("/explore")}>See what others made</Button>
+                                                <Button
+                                                    $variant="outline"
+                                                    onClick={() => {
+                                                        hide();
+                                                        location.assign("/explore");
+                                                    }}
+                                                >
+                                                    See what others made
+                                                </Button>
                                                 <Button $variant="primary" onClick={hide}>
                                                     Done
                                                 </Button>
