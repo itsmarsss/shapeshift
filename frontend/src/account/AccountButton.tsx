@@ -5,7 +5,7 @@ import { useDismiss } from "../ui/hooks";
 import { AnimatePresence } from "motion/react";
 import { drop } from "../ui/motion";
 import styled from "styled-components";
-import { ChatTeardropText, CheckCircle, CloudArrowUp, CloudSlash, FolderOpen, SignOut, Sparkle, UserCircle, WarningCircle } from "@phosphor-icons/react";
+import { ChatTeardropText, CheckCircle, CloudArrowUp, CloudSlash, FolderOpen, SignOut, Star, UserCircle, WarningCircle } from "@phosphor-icons/react";
 import { COMPACT, MEDIUM } from "../ui/compact";
 import { PLANS } from "@shapeshift/shared/billing/plans";
 import { useAccount } from "./store";
@@ -44,13 +44,18 @@ const AccountMenu = styled(Menu)`
     width: 260px;
 `;
 
+// Matches the rows below: an 18px icon column, then the text.
 const Status = styled.div`
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     padding: 6px 10px;
     color: var(--text-muted);
     font-size: 12px;
+
+    svg {
+        flex-shrink: 0;
+    }
 `;
 
 export function AccountButton() {
@@ -102,22 +107,22 @@ export function AccountButton() {
                             <small>{user.email}</small>
                         </header>
                         <Status>
-                            <Sparkle size={14} />
+                            <Star size={18} />
                             {PLANS[user.plan].name} plan
                             {usage && ` · ${usage.prompts.used} of ${usage.prompts.limit} prompts used this month`}
                         </Status>
                         <Status>
                             {save === "error" ? (
                                 <>
-                                    <WarningCircle size={14} color="var(--danger)" /> {saveError ?? "Couldn't save"}
+                                    <WarningCircle size={18} color="var(--danger)" /> {saveError ?? "Couldn't save"}
                                 </>
                             ) : cloudId ? (
                                 <>
-                                    <CheckCircle size={14} color="var(--success)" /> {save === "saving" ? "Saving…" : `Saving to “${cloudTitle}”`}
+                                    <CheckCircle size={18} color="var(--success)" /> {save === "saving" ? "Saving…" : `Saving to “${cloudTitle}”`}
                                 </>
                             ) : (
                                 <>
-                                    <CloudSlash size={14} /> This scene is only on this device
+                                    <CloudSlash size={18} /> This scene is only on this device
                                 </>
                             )}
                         </Status>
@@ -130,7 +135,7 @@ export function AccountButton() {
                             <FolderOpen size={18} /> My scenes
                         </button>
                         <button role="menuitem" onClick={act(() => location.assign("/pricing"))}>
-                            <Sparkle size={18} /> {user.plan === "pro" ? "Manage your plan" : "Upgrade to Pro"}
+                            <Star size={18} /> {user.plan === "pro" ? "Manage your plan" : "Upgrade to Pro"}
                         </button>
                         <button role="menuitem" onClick={act(() => useUI.getState().setShowFeedback(true))}>
                             <ChatTeardropText size={18} /> Send feedback
