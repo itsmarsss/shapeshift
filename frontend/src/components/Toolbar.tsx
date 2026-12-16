@@ -26,7 +26,7 @@ import { PRIMITIVES, type LightType, type Primitive } from "@shapeshift/shared/s
 import { dropFocusAfterPress, fadeEdges, IconButton } from "./ui";
 import { useScrollEdges } from "../ui/hooks";
 import { COMPACT, useCompact } from "../ui/compact";
-import { shimmer } from "../ui/keyframes";
+import { pulse } from "../ui/keyframes";
 import { useTools, type Tool } from "../viewport/tools";
 
 const Rail = styled.div`
@@ -153,11 +153,10 @@ const Thumb = styled.img`
     border-radius: 6px;
     background: var(--surface-raised);
 
-    // Still being drawn: a sweep of light, so it reads as loading, not broken.
+    // Still being drawn: a slow fade, so it reads as loading, not broken.
     &:is(span) {
-        background: linear-gradient(90deg, var(--surface-raised) 30%, var(--surface-hover) 50%, var(--surface-raised) 70%) 0 0 / 200% 100%;
         @media (prefers-reduced-motion: no-preference) {
-            animation: ${shimmer} 1.2s linear infinite;
+            animation: ${pulse} 1.2s ease-in-out infinite;
         }
     }
 `;
