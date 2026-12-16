@@ -29,13 +29,15 @@ export function stopIfLocked(): boolean {
 }
 
 // Deletes what's selected, leaving out (and saying so about) anything locked.
-export function removeSelection() {
+// Returns how many things were deleted.
+export function removeSelection(): number {
     const s = useScene.getState();
-    if (!s.selectedIds.length) return;
+    if (!s.selectedIds.length) return 0;
     const locked = new Set(selectedObjects().flatMap((o) => (o.locked ? [o.id] : [])));
     const ids = s.selectedIds.filter((id) => !locked.has(id));
     if (ids.length) s.run(ids.map((id): Command => ({ type: "remove", target: id })));
     if (locked.size) toast(lockedNote(locked.size));
+    return ids.length;
 }
 
 // Copies the selection. A group that's wholly selected is copied as one new
@@ -108,11 +110,13 @@ export function selectionTargets(): string[] {
     return targets;
 }
 
-export function dropSelection() {
+// Returns whether it ran: a locked selection stays put, with a note.
+export function dropSelection(): boolean {
     const targets = selectionTargets();
-    if (!targets.length) return;
+    if (!targets.length || stopIfLocked()) return false;
     const wp = useTools.getState().workplane;
     useScene.getState().run({ type: "drop", targets, ...(wp ? { origin: wp.origin, normal: wp.normal } : {}) }, { select: false });
+    return true;
 }
 
 // Lowers each piece straight down until its lowest point rests on the floor,
@@ -122,7 +126,11 @@ export function dropSelection() {
 // Returns whether anything moved.
 export function dropToFloor(pieces: string[][]): boolean {
     const s = useScene.getState();
-    const commands = pieces.flatMap((ids): Command[] => {
+    // A piece with anything locked in it stays where it is.
+    const lockedIds = new Set(s.doc.objects.flatMap((o) => (o.locked ? [o.id] : [])));
+    const free = pieces.filter((ids) => !ids.some((id) => lockedIds.has(id)));
+    if (free.length < pieces.length) toast(lockedNote(pieces.length - free.length));
+    const commands = free.flatMap((ids): Command[] => {
         const objects = s.doc.objects.filter((o) => ids.includes(o.id));
         const low = boundsIn(objects.filter((o) => !o.hole)).min.y;
         if (!objects.length || !Number.isFinite(low) || Math.abs(low) < 1e-9) return [];

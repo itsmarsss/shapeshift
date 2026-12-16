@@ -738,7 +738,7 @@ function ShapeDetails({ selected }: { selected: SceneObject }) {
                 )}
                 {selected.locked && (
                     <Muted style={{ marginTop: 6 }}>
-                        Locked, so it can't be moved in the view.{" "}
+                        Locked, so it can't be moved, dropped or deleted by accident.{" "}
                         <TextButton type="button" onClick={() => setLocked([selected.id], false)}>
                             Unlock
                         </TextButton>
@@ -749,7 +749,7 @@ function ShapeDetails({ selected }: { selected: SceneObject }) {
             <ObjectActions
                 editing={{ on: mode === "edit", toggle: () => (mode === "edit" ? stopEditPoints() : startEditPoints(selected.id)) }}
                 onDuplicate={() => run({ type: "duplicate", target: selected.id })}
-                onDelete={() => run({ type: "remove", target: selected.id })}
+                onDelete={removeSelection}
             />
             {mode === "edit" && <Muted>{touchOnly() ? "Tap a point to move it." : "Click a point to move it. Shift-click to select more."}</Muted>}
             <ShapeSection object={selected} />
