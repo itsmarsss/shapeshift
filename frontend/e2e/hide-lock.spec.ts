@@ -4,8 +4,8 @@ import { openEditor } from './helpers'
 // The scene panel, which lists everything once nothing is selected.
 const sceneList = async (page: Page) => {
   await page.keyboard.press('Escape')
-  const list = page.getByRole('listbox', { name: 'Objects' })
-  if (!(await list.isVisible())) await page.getByTitle('Inspector').click()
+  const list = page.getByRole('list', { name: 'Objects' })
+  if (!(await list.isVisible())) await page.getByTitle('Details').click()
   await expect(list).toBeVisible()
   return list
 }
@@ -14,11 +14,11 @@ test('hides, shows, locks and unlocks things from the object list', async ({ pag
   await openEditor(page)
   await page.getByTitle('Add box').click()
   await page.getByTitle('Add sphere').click()
-  await sceneList(page)
+  const list = await sceneList(page)
 
   // Hiding keeps the row, dimmed, and says how many are hidden.
   await page.getByRole('button', { name: 'Hide Sphere' }).click()
-  await expect(page.getByRole('option', { name: 'Sphere', exact: true })).toBeVisible()
+  await expect(list.getByRole('button', { name: 'Sphere', exact: true })).toBeVisible()
   await expect(page.getByText('1 hidden')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Show Sphere' })).toBeVisible()
 
@@ -34,7 +34,7 @@ test('hides, shows, locks and unlocks things from the object list', async ({ pag
   // A locked shape can still be picked from the list, and unlocked there.
   await page.getByRole('button', { name: 'Lock Box' }).click()
   await expect(page.getByRole('button', { name: 'Unlock Box' })).toBeVisible()
-  await page.getByRole('option', { name: 'Box', exact: true }).click()
+  await list.getByRole('button', { name: 'Box', exact: true }).click()
   await expect(page.getByText("Locked, so it can't be moved in the view.")).toBeVisible()
   await page.getByRole('button', { name: 'Unlock', exact: true }).click()
   await expect(page.getByText("Locked, so it can't be moved in the view.")).toHaveCount(0)
@@ -46,10 +46,10 @@ test('a group row hides and locks all of its parts', async ({ page }) => {
   await page.getByTitle('Add sphere').click()
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.press('ControlOrMeta+g')
-  await sceneList(page)
+  const list = await sceneList(page)
   // Grouping names it "Group" unless that name is taken.
   const group = 'Group'
-  await expect(page.getByRole('option', { name: group })).toBeVisible()
+  await expect(list.getByRole('button', { name: group, exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: `Hide ${group}` }).click()
   await expect(page.getByText('2 hidden')).toBeVisible()

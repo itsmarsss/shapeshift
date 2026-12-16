@@ -237,60 +237,60 @@ export function ObjectList({ onKeyboardPick }: { onKeyboardPick?: () => void }) 
 
     return (
         <>
-        <List ref={list} aria-label="Objects" onKeyDown={onKeyDown}>
-            {rows.map((row) => {
-                if (row.kind === "object") return objectRow(row.object, 0);
-                const { group, members } = row;
-                const whole = members.every((o) => selectedIds.includes(o.id));
-                return [
-                    <li key={`group:${group}`}>
-                        <Item $selected={whole} $hidden={members.every((o) => o.hidden)}>
-                        <Row
-                            type="button"
-                            data-row
-                            aria-pressed={whole}
-                            $selected={whole}
-                            $depth={0}
-                            title={`Select all of ${group}`}
-                            onClick={(e) => {
-                                selectMany(members.map((o) => o.id));
-                                picked(e);
-                            }}
-                        >
-                            <Stack size={15} />
-                            <span>{group}</span>
-                            <small>{members.length}</small>
-                        </Row>
-                        <Toggles objects={members} name={group} />
-                        </Item>
-                    </li>,
-                    ...members.map((o) => objectRow(o, 1)),
-                ];
-            })}
-            {lights.map((l) => {
-                const on = selectedIds.includes(l.id);
-                return (
-                    <li key={l.id}>
-                        <Item $selected={on} $hidden={false}>
-                            <Row type="button" data-row data-id={l.id} aria-pressed={on} $selected={on} $depth={0} onClick={(e) => pick(l.id, e)}>
-                                <Lightbulb size={15} />
-                                <span>{l.name}</span>
-                                <small>light</small>
-                            </Row>
-                        </Item>
-                    </li>
-                );
-            })}
-        </List>
-        {hidden > 0 && (
-            <HiddenNote>
-                <span>{hidden} hidden</span>
-                <span aria-hidden>·</span>
-                <TextButton type="button" $size="sm" onClick={showAll}>
-                    Show all
-                </TextButton>
-            </HiddenNote>
-        )}
+            <List ref={list} aria-label="Objects" onKeyDown={onKeyDown}>
+                {rows.map((row) => {
+                    if (row.kind === "object") return objectRow(row.object, 0);
+                    const { group, members } = row;
+                    const whole = members.every((o) => selectedIds.includes(o.id));
+                    return [
+                        <li key={`group:${group}`}>
+                            <Item $selected={whole} $hidden={members.every((o) => o.hidden)}>
+                                <Row
+                                    type="button"
+                                    data-row
+                                    aria-pressed={whole}
+                                    $selected={whole}
+                                    $depth={0}
+                                    title={`Select all of ${group}`}
+                                    onClick={(e) => {
+                                        selectMany(members.map((o) => o.id));
+                                        picked(e);
+                                    }}
+                                >
+                                    <Stack size={15} />
+                                    <span>{group}</span>
+                                    <small>{members.length}</small>
+                                </Row>
+                                <Toggles objects={members} name={group} />
+                            </Item>
+                        </li>,
+                        ...members.map((o) => objectRow(o, 1)),
+                    ];
+                })}
+                {lights.map((l) => {
+                    const on = selectedIds.includes(l.id);
+                    return (
+                        <li key={l.id}>
+                            <Item $selected={on} $hidden={false}>
+                                <Row type="button" data-row data-id={l.id} aria-pressed={on} $selected={on} $depth={0} onClick={(e) => pick(l.id, e)}>
+                                    <Lightbulb size={15} />
+                                    <span>{l.name}</span>
+                                    <small>light</small>
+                                </Row>
+                            </Item>
+                        </li>
+                    );
+                })}
+            </List>
+            {hidden > 0 && (
+                <HiddenNote>
+                    <span>{hidden} hidden</span>
+                    <span aria-hidden>·</span>
+                    <TextButton type="button" $size="sm" onClick={showAll}>
+                        Show all
+                    </TextButton>
+                </HiddenNote>
+            )}
         </>
     );
 }
