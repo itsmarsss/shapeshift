@@ -36,7 +36,7 @@ const Note = styled(m.div)`
     align-items: flex-start;
     padding: 10px 6px 10px 12px;
     border-radius: 12px;
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--accent-text);
     font-weight: 500;
     line-height: 1.4;
