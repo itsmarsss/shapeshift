@@ -513,8 +513,8 @@ test('rearranges panels by dragging them into columns, stacks and tabs', async (
   await expect.poll(async () => (await history.boundingBox())!.x).toBeLessThan(10)
 
   // Dropped in the middle of the inspector, the assistant joins it as a tab.
-  const assistant = (await page.getByText('Builds and changes things for you').boundingBox())!
-  await carry({ x: assistant.x + 20, y: assistant.y + 6 }, { x: 140, y: 260 })
+  const assistant = (await page.getByRole('dialog', { name: 'Assistant' }).boundingBox())!
+  await carry({ x: assistant.x + 60, y: assistant.y + 20 }, { x: 140, y: 260 })
   const tabs = page.getByRole('tablist', { name: 'Panels' })
   await expect(tabs.getByRole('tab')).toHaveText(['Inspector', 'Assistant'])
   // With nothing left on the right, the view takes the room.
@@ -523,7 +523,7 @@ test('rearranges panels by dragging them into columns, stacks and tabs', async (
     return view.x + view.width
   }).toBeGreaterThan(1430)
   await tabs.getByRole('tab', { name: 'Inspector' }).click()
-  await expect(page.getByText('Builds and changes things for you')).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Assistant' })).toBeHidden()
 
   // The layout is remembered.
   await page.reload()
@@ -563,9 +563,9 @@ test('docks panels in rows along the top and bottom of the screen', async ({ pag
   await expect.poll(async () => (await view()).x).toBeLessThan(10)
 
   // The assistant beside History, at the row's left end.
-  const assistant = (await page.getByText('Builds and changes things for you').boundingBox())!
+  const assistant = (await page.getByRole('dialog', { name: 'Assistant' }).boundingBox())!
   const row = (await history.boundingBox())!
-  await carry({ x: assistant.x + 20, y: assistant.y + 6 }, { x: row.x + 10, y: row.y + row.height / 2 })
+  await carry({ x: assistant.x + 60, y: assistant.y + 20 }, { x: row.x + 10, y: row.y + row.height / 2 })
   await expect.poll(async () => (await history.boundingBox())!.x).toBeGreaterThan(row.x + 200)
   await expect(page.getByRole('tablist', { name: 'Panels' })).toHaveCount(0)
 })
@@ -628,7 +628,7 @@ test('lets people pick the assistant model, and sends it with each message', asy
   const picker = page.getByRole('combobox', { name: 'Assistant model' })
   await expect(picker).toHaveValue('fast')
   await picker.selectOption('careful')
-  await expect(page.getByText(/2 a message/)).toBeVisible()
+  await expect(page.getByText(/Careful messages? left/)).toBeVisible()
   let sent: string | undefined
   await page.route('**/api/agent', async (route) => {
     if (route.request().method() !== 'POST') return route.continue()
