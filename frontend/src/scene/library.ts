@@ -1,7 +1,7 @@
 import { produce } from "immer";
 import { nanoid } from "nanoid";
 import type { Command, Primitive, SceneDoc, Vec3 } from "@shapeshift/shared/scene/schema";
-import { applyCommand, freeSpot } from "./commands";
+import { applyCommand, freeSpot, PRINT_SHAPE_SCALE } from "./commands";
 import { emptyDoc, useScene } from "./store";
 import { frameSelection } from "../viewport/frame";
 
@@ -147,15 +147,19 @@ export const LIBRARY: LibraryItem[] = [
     },
 ];
 
-function addCommands(item: LibraryItem, x: number, z: number): Command[] {
+const COUNTS = new Set(["sides", "points"]);
+
+// The commands that build an item at (x, z), its sizes times `size`.
+export function addCommands(item: LibraryItem, x: number, z: number, size = 1): Command[] {
+    const sized = (geometry: Record<string, number>) => Object.fromEntries(Object.entries(geometry).map(([k, v]) => [k, COUNTS.has(k) ? v : v * size]));
     return item.parts.map(
         (p) =>
             ({
                 type: "add",
                 primitive: p.primitive,
                 name: p.name,
-                geometry: { type: p.primitive, ...p.geometry },
-                position: [p.at[0] + x, p.at[1], p.at[2] + z],
+                geometry: { type: p.primitive, ...sized(p.geometry) },
+                position: [p.at[0] * size + x, p.at[1] * size, p.at[2] * size + z],
                 ...(p.rotation ? { rotation: p.rotation } : {}),
                 ...(p.scale ? { scale: p.scale } : {}),
                 color: p.color,
@@ -170,12 +174,13 @@ function groupName(doc: SceneDoc, name: string) {
 }
 
 // Puts an object in an empty spot on the floor, grouped and selected, as one
-// undo step.
+// undo step. In a scene made for printing it comes in at the size new shapes
+// do there, so a chair is about 200 mm tall rather than a metre.
 export function insertLibraryItem(item: LibraryItem) {
     const { doc, run, endCoalesce, selectMany } = useScene.getState();
     const [x, z] = freeSpot(doc);
     const key = `library:${item.id}:${Date.now()}`;
-    const results = run(addCommands(item, x, z), { coalesce: key, select: false });
+    const results = run(addCommands(item, x, z, doc.forPrint ? PRINT_SHAPE_SCALE : 1), { coalesce: key, select: false });
     const ids = results.flatMap((r) => (r.ok ? r.created : []));
     if (!ids.length) return;
     run({ type: "group", name: groupName(useScene.getState().doc, item.name), targets: ids }, { coalesce: key, select: false });
