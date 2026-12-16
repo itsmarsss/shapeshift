@@ -104,7 +104,7 @@ const Title = styled.div`
     > button {
         max-width: 100%;
         margin: 0 auto;
-        padding: 1px 6px;
+        padding: 4px 8px;
         border: 0;
         border-radius: 6px;
         background: transparent;
