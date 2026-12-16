@@ -30,7 +30,17 @@ const SavedTurn = z.object({
         ])
     ),
     status: z.enum(["running", "done", "error", "stopped"]),
-    error: z.object({ message: z.string(), retryable: z.boolean(), quota: z.boolean().optional() }).optional(),
+    // Older saves have only the message and retryable.
+    error: z
+        .object({
+            message: z.string(),
+            retryable: z.boolean(),
+            quota: z.boolean().optional(),
+            code: z.enum(["bad_request", "rate_limited", "overloaded", "upstream", "not_configured", "internal", "quota", "network", "aborted", "timeout"]).optional().catch(undefined),
+        })
+        .optional(),
+    local: z.object({ done: z.boolean() }).optional(),
+    touched: z.array(z.string()).optional(),
     note: z.string().optional(),
     paused: z.boolean().optional(),
     startedAt: z.number(),

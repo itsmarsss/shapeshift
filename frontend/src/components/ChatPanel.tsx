@@ -280,6 +280,8 @@ export function ChatPanel() {
     const suggestions = useSuggestions();
     const composer = useRef<ComposerHandle>(null);
     const { ref: scrollRef, stick } = useStickToBottom(turns);
+    // Fix chips go under the newest reply that changed the scene.
+    const checked = [...turns].reverse().find((t) => !t.remote && !t.local && t.touched?.length)?.id;
 
     useEffect(() => loadInfo(), [loadInfo]);
 
@@ -356,7 +358,7 @@ export function ChatPanel() {
                                 </Suggestions>
                             </Empty>
                         ) : (
-                            turns.map((t, i) => <TurnView key={t.id} turn={t} last={i === turns.length - 1} />)
+                            turns.map((t, i) => <TurnView key={t.id} turn={t} last={i === turns.length - 1} checks={t.id === checked} />)
                         )}
                     </Scroll>
                     <div onSubmitCapture={stick} style={{ display: "contents" }}>
