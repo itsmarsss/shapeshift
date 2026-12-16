@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styled from "styled-components";
 import {
@@ -25,7 +25,8 @@ import { useThumbnails } from "../scene/useThumbnails";
 import { PRIMITIVES, type LightType, type Primitive } from "@shapeshift/shared/scene/schema";
 import { dropFocusAfterPress, fadeEdges, IconButton } from "./ui";
 import { useScrollEdges } from "../ui/hooks";
-import { COMPACT } from "../ui/compact";
+import { COMPACT, useCompact } from "../ui/compact";
+import { shimmer } from "../ui/keyframes";
 import { useTools, type Tool } from "../viewport/tools";
 
 const Rail = styled.div`
@@ -151,6 +152,14 @@ const Thumb = styled.img`
     object-fit: cover;
     border-radius: 6px;
     background: var(--surface-raised);
+
+    // Still being drawn: a sweep of light, so it reads as loading, not broken.
+    &:is(span) {
+        background: linear-gradient(90deg, var(--surface-raised) 30%, var(--surface-hover) 50%, var(--surface-raised) 70%) 0 0 / 200% 100%;
+        @media (prefers-reduced-motion: no-preference) {
+            animation: ${shimmer} 1.2s linear infinite;
+        }
+    }
 `;
 
 const Tile = styled.button`
@@ -166,28 +175,27 @@ const Tile = styled.button`
     color: var(--text-muted);
     font-size: 12px;
 
-    &:hover {
-        background: var(--surface-hover);
-        color: var(--text);
-    }
-
-    kbd {
-        position: absolute;
-        top: 4px;
-        right: 6px;
-        font: inherit;
-        font-size: 10px;
-        color: var(--text-faint);
+    @media (hover: hover) {
+        &:hover {
+            background: var(--surface-hover);
+            color: var(--text);
+        }
     }
 `;
 
 
 const PINNED: Primitive[] = ["box", "sphere", "cylinder"];
 
-const LIGHTS: { light: LightType; label: string; name: string; Icon: typeof Cube }[] = [
-    { light: "point", label: "Add point light", name: "Lamp", Icon: Lightbulb },
-    { light: "spot", label: "Add spot light", name: "Spot", Icon: Flashlight },
-    { light: "directional", label: "Add sunlight", name: "Sun", Icon: Sun },
+// What an add button's tip says, with its key when it has one (1 to 6).
+function addTip(primitive: Primitive) {
+    const key = PRIMITIVES.indexOf(primitive);
+    return `Puts this shape in the middle of the floor. Drag it to move it.${key >= 0 && key < 6 ? ` Or press ${key + 1}.` : ""}`;
+}
+
+const LIGHTS: { light: LightType; label: string; name: string; tip: string; Icon: typeof Cube }[] = [
+    { light: "point", label: "Add point light", name: "Lamp", tip: "A bulb that lights everything around it", Icon: Lightbulb },
+    { light: "spot", label: "Add spot light", name: "Spot", tip: "A beam that lights one area, like a torch", Icon: Flashlight },
+    { light: "directional", label: "Add sunlight", name: "Sun", tip: "Even light from far away, with sharp shadows", Icon: Sun },
 ];
 
 // The precise arrows, for one axis at a time. Day to day the handles on the
@@ -199,39 +207,94 @@ const TOOLS: { mode: TransformMode; label: string; name: string; Icon: typeof Cu
     { mode: "scale", label: "Stretch along one axis (R)", name: "Stretch", Icon: ArrowsOut },
 ];
 
-const VIEW_TOOLS: { tool: Tool; label: string; name: string; Icon: typeof Cube }[] = [
-    { tool: "workplane", label: "Workplane: build on any face", name: "Plane", Icon: GridFour },
-    { tool: "ruler", label: "Ruler: measure between two points", name: "Ruler", Icon: Ruler },
+const VIEW_TOOLS: { tool: Tool; label: string; name: string; tip: string; Icon: typeof Cube }[] = [
+    { tool: "workplane", label: "Workplane: build on any face", name: "Plane", tip: "Click a face, and new shapes and drags follow that surface", Icon: GridFour },
+    { tool: "ruler", label: "Ruler: measure between two points", name: "Ruler", tip: "Click two points to measure the distance between them", Icon: Ruler },
 ];
 
-function ShapePicker({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
+// A card of choices beside the button that opened it (above it on phones).
+// Opened from the keyboard, focus goes to the first choice; closed from the
+// keyboard, it goes back to the button.
+function RailPopup({ anchor, label, onClose, children }: { anchor: HTMLElement; label: string; onClose: () => void; children: React.ReactNode }) {
     const ref = useRef<HTMLDivElement>(null);
-    const [tab, setTab] = useState<"shapes" | "objects">("shapes");
-    // Drawn once, the first time the Objects tab opens.
-    const previews = useMemo(() => (tab === "objects" ? LIBRARY.map(libraryPreview) : []), [tab]);
-    const pictures = useThumbnails(previews, 112, 84);
+    const close = useRef(onClose);
+    useEffect(() => {
+        close.current = onClose;
+    });
     const rect = anchor.getBoundingClientRect();
     useEffect(() => {
+        const box = ref.current;
+        const onClose = () => close.current();
+        // A button pressed with the keyboard was left focused, and a click with
+        // the mouse wasn't (the rail lets go of it).
+        if (document.activeElement === anchor) box?.querySelector<HTMLElement>("[data-choice]")?.focus();
+        // Before closing from the keyboard, focus goes back to the button.
+        const back = () => {
+            const focus = document.activeElement;
+            if (focus instanceof HTMLElement && box?.contains(focus) && focus.matches(":focus-visible")) anchor.focus();
+        };
         const away = (e: PointerEvent) => {
-            if (!ref.current?.contains(e.target as Node) && !anchor.contains(e.target as Node)) onClose();
+            if (!box?.contains(e.target as Node) && !anchor.contains(e.target as Node)) onClose();
         };
         // Caught on the way in, so Escape doesn't also clear the selection.
         const key = (e: KeyboardEvent) => {
             if (e.key !== "Escape") return;
             e.stopPropagation();
+            back();
             onClose();
+        };
+        const chose = (e: MouseEvent) => {
+            if ((e.target as Element).closest("[data-choice]")) back();
         };
         window.addEventListener("pointerdown", away);
         window.addEventListener("keydown", key, true);
+        box?.addEventListener("click", chose, true);
         return () => {
             window.removeEventListener("pointerdown", away);
             window.removeEventListener("keydown", key, true);
+            box?.removeEventListener("click", chose, true);
         };
-    }, [anchor, onClose]);
+    }, [anchor]);
     const compact = window.matchMedia(COMPACT).matches;
     const style = compact ? { left: 12, bottom: window.innerHeight - rect.top + 8 } : { left: rect.right + 8, top: Math.max(56, Math.min(rect.top - 4, window.innerHeight - 360)) };
     return createPortal(
-        <Picker ref={ref} role="dialog" aria-label="Shapes" style={style}>
+        <Picker ref={ref} role="dialog" aria-label={label} style={style}>
+            {children}
+        </Picker>,
+        document.body
+    );
+}
+
+function LightPicker({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
+    const run = useScene((s) => s.run);
+    return (
+        <RailPopup anchor={anchor} label="Lights" onClose={onClose}>
+            {LIGHTS.map(({ light, label, name, tip, Icon }) => (
+                <Tile
+                    key={light}
+                    data-choice
+                    title={label}
+                    data-tip={tip}
+                    onClick={() => {
+                        run({ type: "addLight", light });
+                        onClose();
+                    }}
+                >
+                    <Icon size={22} />
+                    {name}
+                </Tile>
+            ))}
+        </RailPopup>
+    );
+}
+
+function ShapePicker({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
+    const [tab, setTab] = useState<"shapes" | "objects">("shapes");
+    // Drawn once, the first time the Objects tab opens.
+    const previews = useMemo(() => (tab === "objects" ? LIBRARY.map(libraryPreview) : []), [tab]);
+    const pictures = useThumbnails(previews, 112, 84);
+    return (
+        <RailPopup anchor={anchor} label="Shapes" onClose={onClose}>
             <Tabs role="tablist">
                 <button type="button" role="tab" aria-selected={tab === "shapes"} onClick={() => setTab("shapes")}>
                     Shapes
@@ -244,7 +307,9 @@ function ShapePicker({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
                 LIBRARY.map((item, i) => (
                     <Tile
                         key={item.id}
+                        data-choice
                         title={`Add a ${item.name.toLowerCase()}`}
+                        data-tip="Puts this ready-made object in the scene, as one group you can move"
                         onClick={() => {
                             insertLibraryItem(item);
                             onClose();
@@ -254,25 +319,27 @@ function ShapePicker({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
                         {item.name}
                     </Tile>
                 ))}
-            {tab === "shapes" && PRIMITIVES.map((primitive, i) => {
-                const Icon = SHAPE_ICONS[primitive];
-                return (
-                    <Tile
-                        key={primitive}
-                        title={`Add ${SHAPE_LABELS[primitive].toLowerCase()}`}
-                        onClick={() => {
-                            addShape(primitive);
-                            onClose();
-                        }}
-                    >
-                        <Icon size={22} />
-                        {SHAPE_LABELS[primitive]}
-                        {i < 6 && <kbd>{i + 1}</kbd>}
-                    </Tile>
-                );
-            })}
-        </Picker>,
-        document.body
+            {/* The keys for the first six are in each one's tip, not on the tile. */}
+            {tab === "shapes" &&
+                PRIMITIVES.map((primitive) => {
+                    const Icon = SHAPE_ICONS[primitive];
+                    return (
+                        <Tile
+                            key={primitive}
+                            data-choice
+                            title={`Add ${SHAPE_LABELS[primitive].toLowerCase()}`}
+                            data-tip={addTip(primitive)}
+                            onClick={() => {
+                                addShape(primitive);
+                                onClose();
+                            }}
+                        >
+                            <Icon size={22} />
+                            {SHAPE_LABELS[primitive]}
+                        </Tile>
+                    );
+                })}
+        </RailPopup>
     );
 }
 
@@ -287,18 +354,24 @@ export function Toolbar() {
     const workplane = useTools((s) => s.workplane);
     const setWorkplane = useTools((s) => s.setWorkplane);
     const [picker, setPicker] = useState<HTMLElement | null>(null);
+    const [lights, setLights] = useState<HTMLElement | null>(null);
+    const closePicker = useCallback(() => setPicker(null), []);
+    const closeLights = useCallback(() => setLights(null), []);
+    const compact = useCompact();
     const rail = useRef<HTMLDivElement>(null);
-    useScrollEdges(rail, mode);
+    useScrollEdges(rail, `${mode}-${compact}`);
 
     if (mode === "render") return null;
 
     return (
-        <Rail ref={rail}>
+        // Tips go to the right of the rail down the left edge, so they don't
+        // cover the next button. On phones the rail is a row along the bottom.
+        <Rail ref={rail} data-tip-side={compact ? undefined : "right"}>
             <Group>
                 {PINNED.map((primitive) => {
                     const Icon = SHAPE_ICONS[primitive];
                     return (
-                        <RailButton key={primitive} title={`Add ${primitive}`} onClick={() => addShape(primitive)}>
+                        <RailButton key={primitive} title={`Add ${primitive}`} data-tip={addTip(primitive)} onClick={() => addShape(primitive)}>
                             <Icon size={20} />
                             <span>{primitive[0].toUpperCase() + primitive.slice(1)}</span>
                         </RailButton>
@@ -308,15 +381,27 @@ export function Toolbar() {
                     <DotsNine size={20} />
                     <span>More</span>
                 </RailButton>
-                {picker && <ShapePicker anchor={picker} onClose={() => setPicker(null)} />}
+                {picker && <ShapePicker anchor={picker} onClose={closePicker} />}
             </Group>
             <Group>
-                {LIGHTS.map(({ light, label, name, Icon }) => (
-                    <RailButton key={light} title={label} onClick={() => run({ type: "addLight", light })}>
-                        <Icon size={20} />
-                        <span>{name}</span>
-                    </RailButton>
-                ))}
+                {/* On phones the three lights share one button, to leave room
+                    for Snap and the Ruler. */}
+                {compact ? (
+                    <>
+                        <RailButton $active={!!lights} title="Add a light" aria-expanded={!!lights} onClick={(e) => setLights(lights ? null : e.currentTarget)}>
+                            <Lightbulb size={20} />
+                            <span>Light</span>
+                        </RailButton>
+                        {lights && <LightPicker anchor={lights} onClose={closeLights} />}
+                    </>
+                ) : (
+                    LIGHTS.map(({ light, label, name, tip, Icon }) => (
+                        <RailButton key={light} title={label} data-tip={tip} onClick={() => run({ type: "addLight", light })}>
+                            <Icon size={20} />
+                            <span>{name}</span>
+                        </RailButton>
+                    ))
+                )}
             </Group>
             {mode === "object" && (
                 <Group>
@@ -352,6 +437,7 @@ export function Toolbar() {
                         $active={snapOn}
                         aria-pressed={snapOn}
                         title={snapOn ? "Snapping on: moves in steps. Click to turn off" : "Snap to steps while moving"}
+                        data-tip="Moves, turns and resizes in even steps, so things line up"
                         onClick={() => useScene.getState().setSnap({ enabled: !snapOn })}
                     >
                         <Magnet size={20} />
@@ -360,8 +446,8 @@ export function Toolbar() {
                 </Group>
             )}
             <Group>
-                {VIEW_TOOLS.map(({ tool: t, label, name, Icon }) => (
-                    <RailButton key={t} $active={tool === t} title={label} aria-pressed={tool === t} onClick={() => setTool(tool === t ? "select" : t)}>
+                {VIEW_TOOLS.map(({ tool: t, label, name, tip, Icon }) => (
+                    <RailButton key={t} $active={tool === t} title={label} data-tip={tip} aria-pressed={tool === t} onClick={() => setTool(tool === t ? "select" : t)}>
                         <Icon size={20} />
                         <span>{name}</span>
                     </RailButton>
