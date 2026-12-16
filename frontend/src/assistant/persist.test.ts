@@ -63,6 +63,28 @@ describe("chat persistence", () => {
         expect(JSON.stringify(loaded)).not.toContain("AAAA");
     });
 
+    it("keeps the chat when a reply had thinking, without saving the thinking", () => {
+        saveChat({
+            conversation: [{ role: "user", content: "hi" }],
+            turns: [turn({ items: [{ kind: "thinking", text: "Hmm." }, { kind: "text", text: "Done." }] })],
+        });
+        expect(storage.data.get("shapeshift-assistant")).not.toContain("Hmm.");
+        expect(loadChat()!.turns[0].items).toEqual([{ kind: "text", text: "Done." }]);
+    });
+
+    it("loads an older save that has thinking in it", () => {
+        storage.setItem(
+            "shapeshift-assistant",
+            JSON.stringify({ version: 1, conversation: [], turns: [{ ...turn(), items: [{ kind: "thinking", text: "Hmm." }, { kind: "text", text: "Done." }] }] })
+        );
+        expect(loadChat()!.turns[0].items).toEqual([{ kind: "text", text: "Done." }]);
+    });
+
+    it("drops only the turns that can't be read", () => {
+        storage.setItem("shapeshift-assistant", JSON.stringify({ version: 1, conversation: [], turns: [{ id: "bad" }, turn({ id: "good" })] }));
+        expect(loadChat()!.turns.map((t) => t.id)).toEqual(["good"]);
+    });
+
     it("ignores and clears a corrupt save", () => {
         storage.setItem("shapeshift-assistant", '{"version":1,"turns":"nope"}');
         expect(loadChat()).toBeNull();
