@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { ago } from "../ui/format";
 import { useCopy } from "../ui/hooks";
 import styled from "styled-components";
@@ -127,14 +127,22 @@ export function SceneCard({ scene, onOpen, index = 0 }: { scene: CloudScene; onO
     // scene" cards can't build up. Ticking it on one asks for a name first.
     const [naming, setNaming] = useState(false);
     const untitled = !title.trim() || title === UNTITLED;
+    // Escape closes the field without saving, even if the browser still
+    // reports a blur as it goes.
+    const cancelled = useRef(false);
 
+    function startRename() {
+        cancelled.current = false;
+        setEditing(true);
+    }
     function askForName() {
         setDraft("");
         setNaming(true);
-        setEditing(true);
+        startRename();
     }
     async function finishName() {
         setEditing(false);
+        if (cancelled.current) return;
         const name = draft.trim();
         const named = Boolean(name) && name !== UNTITLED;
         if (named && name !== title) await renameScene(id, name);
@@ -160,6 +168,7 @@ export function SceneCard({ scene, onOpen, index = 0 }: { scene: CloudScene; onO
                         onBlur={() => void finishName()}
                         onKeyDown={(e) => {
                             if (e.key === "Escape") {
+                                cancelled.current = true;
                                 setDraft(title);
                                 setNaming(false);
                                 setEditing(false);
@@ -178,7 +187,7 @@ export function SceneCard({ scene, onOpen, index = 0 }: { scene: CloudScene; onO
                         <button title={publicSlug ? "Copy the view-only link" : "Share a view-only link"} onClick={() => void share()}>
                             {copied === "link" ? <Check size={14} color="var(--success)" /> : <LinkSimple size={14} />}
                         </button>
-                        <button title="Rename" onClick={() => setEditing(true)}>
+                        <button title="Rename" onClick={startRename}>
                             <PencilSimple size={14} />
                         </button>
                     </>
