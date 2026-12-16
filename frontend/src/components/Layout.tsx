@@ -3,12 +3,14 @@ import { useDockLayout } from "../ui/useDockLayout";
 import { DockFrames } from "./Dock";
 import { Timeline, TIMELINE_HEIGHT } from "./timeline/Timeline";
 import { useTimeline } from "../scene/timeline";
-import { useCompact } from "../ui/compact";
+import { COMPACT, useCompact } from "../ui/compact";
+import { useToast } from "../ui/toast";
+import { X } from "@phosphor-icons/react";
 import { useAccount } from "../account/store";
 import { lazy, Suspense, useEffect, type ComponentType, type CSSProperties } from "react";
 import { AnimatePresence } from "motion/react";
 import styled from "styled-components";
-import { GlobalStyle } from "./ui";
+import { Button, GlobalStyle, IconButton } from "./ui";
 import Topbar from "./Topbar";
 import Toolbar from "./Toolbar";
 import Inspector from "./Inspector";
@@ -77,6 +79,57 @@ const Stage = styled.div`
     inset: var(--topbar) 0 0 0;
 `;
 
+const Note = styled.div`
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--gap) + var(--bottom-offset, 0px) + env(safe-area-inset-bottom, 0px));
+    translate: -50% 0;
+    z-index: 95;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 24px);
+    padding: 6px 6px 6px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+
+    // Phones keep the toolbar along the bottom, so the note sits above it.
+    @media ${COMPACT} {
+        bottom: calc(var(--gap) + 56px + var(--bottom-offset, 0px) + env(safe-area-inset-bottom, 0px));
+    }
+`;
+
+// The editor's notes (see ui/toast): what just happened, with Undo or the like.
+function Toasts() {
+    const toast = useToast((s) => s.toast);
+    const dismiss = useToast((s) => s.dismiss);
+    return (
+        <div role="status" aria-live="polite">
+            {toast && (
+                <Note key={toast.id}>
+                    <span>{toast.text}</span>
+                    {toast.action && (
+                        <Button
+                            $variant="outline"
+                            onClick={() => {
+                                toast.action!.run();
+                                dismiss();
+                            }}
+                        >
+                            {toast.action.label}
+                        </Button>
+                    )}
+                    <IconButton title="Close" onClick={dismiss}>
+                        <X size={14} />
+                    </IconButton>
+                </Note>
+            )}
+        </div>
+    );
+}
+
 export function Layout() {
     useShortcuts();
     const dock = useDockLayout();
@@ -137,6 +190,7 @@ export function Layout() {
                 <FirstSteps />
                 <HandStartup />
                 <ViewCube />
+                <Toasts />
                 <Suspense fallback={null}>{handsOn && <HandUI />}</Suspense>
             </Area>
             <DockFrames />

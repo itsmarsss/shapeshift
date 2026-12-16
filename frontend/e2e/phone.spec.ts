@@ -13,7 +13,7 @@ test('fits a phone: toolbar along the bottom and one sheet at a time', async ({ 
   await expect(page.getByLabel('Message the assistant')).toBeHidden()
 
   await page.getByTitle('More').click()
-  await expect(page.getByRole('menuitem', { name: 'Animation timeline' })).toBeVisible()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Animation timeline' })).toBeVisible()
 })
 
 test('fits the top bar on a narrow phone, with the account in the menu', async ({ page }) => {
