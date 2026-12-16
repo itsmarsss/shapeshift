@@ -1,7 +1,8 @@
-import { useMemo, useRef, type MutableRefObject } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
+import type { SceneObject } from "@shapeshift/shared/scene/schema";
 import { TEMPLATES, buildTemplate } from "../scene/templates";
 import { clayGeometry, clayMaterial } from "./clay";
 import { Studio } from "./Studio";
@@ -23,15 +24,19 @@ const phase = (p: number, a: number, b: number) => {
 
 const RED = new THREE.Color("#d8473a");
 
-// Scattered spots for the pieces to fly in from, the same on every visit.
-function scatter(i: number): { from: THREE.Vector3; spin: THREE.Euler } {
-    const a = i * 2.39996;
-    const r = 5 + (i % 3) * 1.3;
-    return {
-        from: new THREE.Vector3(Math.cos(a) * r, 2.6 + ((i * 0.73) % 2.6), Math.sin(a) * r),
-        spin: new THREE.Euler(((i * 1.37) % 2) * 1.4 - 1.4, ((i * 0.91) % 2) * 1.6 - 1.6, ((i * 1.73) % 2) * 1.2 - 1.2),
-    };
+// Where each piece starts: straight above its own spot, the same way up, a
+// little further out. So the first thing on screen is a neat, spread-out
+// cabin of whole shapes, which then settles together piece by piece.
+function lift(o: SceneObject): THREE.Vector3 {
+    const [x, y, z] = o.position;
+    return new THREE.Vector3(x * 1.35, y + 2.4, z * 1.35);
 }
+
+// How far the island reaches from the middle, with a little room around it.
+const RADIUS = 4.8;
+// On wide screens the captions sit on the left, so the picture is nudged
+// right by this share of its width to keep the cabin clear of them.
+const NUDGE = 0.12;
 
 // The hand cursor, as the editor draws it: a soft ring that tightens round a
 // dot when the fingers pinch.
@@ -77,16 +82,36 @@ function filament() {
 
 const CABIN = buildTemplate(TEMPLATES.find((t) => t.id === "cabin")!);
 
-function Story({ progress, approach: coming }: { progress: MutableRefObject<number>; approach: MutableRefObject<number> }) {
+// Fits the whole island in view on any screen. On wide screens the picture
+// is shifted right, away from the captions.
+function useFit() {
+    const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+    const width = useThree((s) => s.size.width);
+    const height = useThree((s) => s.size.height);
+    const wide = width > height;
+    useEffect(() => {
+        if (!width || !height) return;
+        if (wide) camera.setViewOffset(width, height, -NUDGE * width, 0, width, height);
+        else camera.clearViewOffset();
+    }, [camera, wide, width, height]);
+    // The room left for the island once the picture is nudged over.
+    const room = wide ? 1 - 2 * NUDGE : 1;
+    const vertical = THREE.MathUtils.degToRad(camera.fov) / 2;
+    const horizontal = Math.atan(Math.tan(vertical) * room * (width / Math.max(1, height)));
+    return RADIUS / Math.sin(Math.min(vertical, horizontal));
+}
+
+function Story({ progress, approach: coming, still }: { progress: MutableRefObject<number>; approach: MutableRefObject<number>; still: boolean }) {
     // Lowest pieces first, so the island lands before what stands on it.
     const parts = useMemo(
         () =>
             CABIN.objects
                 .slice()
                 .sort((a, b) => a.position[1] - b.position[1])
-                .map((o, i) => ({ o, geometry: clayGeometry(o), material: clayMaterial(o), ...scatter(i) })),
+                .map((o) => ({ o, geometry: clayGeometry(o), material: clayMaterial(o), from: lift(o) })),
         [],
     );
+    const fit = useFit();
     const meshes = useRef<(THREE.Mesh | null)[]>([]);
     const roofIndex = parts.findIndex((p) => p.o.name === "Roof");
     const roofColor = useMemo(() => new THREE.Color(parts[roofIndex].o.material.color), [parts, roofIndex]);
@@ -107,33 +132,26 @@ function Story({ progress, approach: coming }: { progress: MutableRefObject<numb
 
     useFrame(({ camera }, dt) => {
         // Eases toward where the reader has scrolled, so the scene glides.
-        shown.current += (progress.current - shown.current) * Math.min(1, dt * 5);
+        // With less motion asked for, it goes straight there.
+        shown.current = still ? progress.current : shown.current + (progress.current - shown.current) * Math.min(1, dt * 5);
         const p = shown.current;
         const build = phase(p, 0.02, 0.3);
-        // Before the story starts, its top edge peeks in under the hero: the
-        // pieces float high up there, then sink toward their places as it
-        // scrolls up, a hint of what's coming.
-        const near = p > 0 ? 1 : coming.current;
-        const appear = phase(near, 0, 0.2);
-        const rise = (1 - near) * 2.6;
+        // Nothing shows until the story is most of the way up the screen, so
+        // no stray pieces peek in under the hero.
+        const near = p > 0 || still ? 1 : coming.current;
+        const appear = phase(near, 0.6, 0.9);
         const grab = clamp01((p - 0.3) / 0.22);
         const paint = phase(p, 0.52, 0.66);
         const print = phase(p, 0.72, 0.98);
-        const now = performance.now();
 
-        parts.forEach(({ o, from, spin }, i) => {
+        parts.forEach(({ o, from }, i) => {
             const mesh = meshes.current[i];
             if (!mesh) return;
             const order = i / parts.length;
             const t = phase(build, order * 0.55, order * 0.55 + 0.45);
-            const bob = (1 - t) * Math.sin(now / 700 + i * 1.7) * 0.15;
-            mesh.position.set(
-                THREE.MathUtils.lerp(from.x, o.position[0], t),
-                THREE.MathUtils.lerp(from.y, o.position[1], t) + bob + rise,
-                THREE.MathUtils.lerp(from.z, o.position[2], t),
-            );
-            mesh.rotation.set(o.rotation[0] + spin.x * (1 - t), o.rotation[1] + spin.y * (1 - t), o.rotation[2] + spin.z * (1 - t));
-            mesh.scale.set(o.scale[0], o.scale[1], o.scale[2]).multiplyScalar((0.4 + t * 0.6) * appear);
+            mesh.position.lerpVectors(from, new THREE.Vector3(...o.position), t);
+            mesh.rotation.set(...o.rotation);
+            mesh.scale.set(o.scale[0], o.scale[1], o.scale[2]).multiplyScalar(appear);
             mesh.visible = appear > 0;
         });
 
@@ -174,10 +192,11 @@ function Story({ progress, approach: coming }: { progress: MutableRefObject<numb
             l.position.y = height;
         }
 
-        // The camera drifts round the cabin the whole way down.
+        // The camera drifts round the cabin the whole way down, close enough
+        // to fill the frame but never so close the island runs off the edge.
         const angle = -0.6 + p * 1.4 + print * 1.1;
-        const distance = 15 - build * 3;
-        camera.position.set(Math.sin(angle) * distance, 4.6 + (1 - build) * 1.2, Math.cos(angle) * distance);
+        const distance = fit * (1.15 - build * 0.15);
+        camera.position.set(Math.sin(angle) * distance, distance * (0.33 + (1 - build) * 0.08), Math.cos(angle) * distance);
         camera.lookAt(0, 0.9, 0);
     });
 
@@ -206,7 +225,7 @@ function Story({ progress, approach: coming }: { progress: MutableRefObject<numb
     );
 }
 
-export default function StoryScene({ progress, approach }: { progress: MutableRefObject<number>; approach: MutableRefObject<number> }) {
+export default function StoryScene({ progress, approach, still }: { progress: MutableRefObject<number>; approach: MutableRefObject<number>; still: boolean }) {
     return (
         <Canvas
             shadows
@@ -217,7 +236,7 @@ export default function StoryScene({ progress, approach }: { progress: MutableRe
             onCreated={({ gl }) => void (gl.localClippingEnabled = true)}
         >
             <Studio />
-            <Story progress={progress} approach={approach} />
+            <Story progress={progress} approach={approach} still={still} />
         </Canvas>
     );
 }
