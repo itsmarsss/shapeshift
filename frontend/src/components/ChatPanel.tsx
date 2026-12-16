@@ -203,9 +203,12 @@ function useSuggestions(): string[] {
     return ["Line up five spheres in rainbow colors", "Add a ground plane under everything", "Describe what's in the scene"];
 }
 
+const PAGE_OPENED = Date.now();
+
 // What a screen reader hears about the newest turn.
 function announcement(turn: Turn | undefined): string {
-    if (!turn || turn.remote) return "";
+    // A chat loaded from an earlier visit isn't news.
+    if (!turn || turn.remote || turn.startedAt < PAGE_OPENED) return "";
     if (turn.status === "running") return "The assistant is working.";
     if (turn.status === "stopped") return "Stopped.";
     // Errors announce themselves as alerts.

@@ -221,7 +221,8 @@ export const Composer = forwardRef<ComposerHandle, { extra?: React.ReactNode; pl
             setText(typed.current ? `${typed.current} ${t}` : t);
         },
         onFinal: (t) => {
-            const before = typed.current ?? "";
+            // Speech can end without an interim result, so fall back to the field.
+            const before = typed.current ?? text.trim();
             typed.current = null;
             // Short commands like "undo" or "add a box" happen right away, without a prompt.
             const quick = before ? null : parseQuickCommand(t);
@@ -347,7 +348,9 @@ export const Composer = forwardRef<ComposerHandle, { extra?: React.ReactNode; pl
                     type="button"
                     $tone="plain"
                     title={attachments.length >= MAX_ATTACHMENTS ? `Up to ${MAX_ATTACHMENTS} images per message` : "Attach a reference image"}
-                    onClick={() => fileRef.current?.click()} disabled={attachments.length >= MAX_ATTACHMENTS}>
+                    onClick={() => fileRef.current?.click()}
+                    disabled={attachments.length >= MAX_ATTACHMENTS}
+                >
                     <ImageSquare size={15} />
                 </RoundButton>
                 <HiddenInput

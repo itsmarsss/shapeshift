@@ -249,7 +249,9 @@ export const useAssistant = create<AssistantState>()((set, get) => {
             controller?.abort();
             const local = get().turns.filter((t) => !t.remote);
             // Kept for a moment so New chat can be undone.
-            beforeReset = local.length ? { conversation, context, turns: local } : null;
+            // A reply that was still coming in can't pick up again, so it comes back stopped.
+            const kept = local.map((t): Turn => (t.status === "running" ? { ...t, status: "stopped", writing: null, finishedAt: t.finishedAt ?? Date.now() } : t));
+            beforeReset = kept.length ? { conversation, context, turns: kept } : null;
             conversation = [];
             context = null;
             set({ turns: [], running: false, cleared: !!beforeReset });
