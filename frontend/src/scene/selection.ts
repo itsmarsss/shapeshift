@@ -18,23 +18,40 @@ export function removeSelection() {
     s.run(s.selectedIds.map((id): Command => ({ type: "remove", target: id })));
 }
 
+// Copies the selection. A group that's wholly selected is copied as one new
+// group, so the copy doesn't join the original.
 export function duplicateSelection() {
     const s = useScene.getState();
     if (!s.selectedIds.length) return;
+    const lights = s.doc.lights.filter((l) => s.selectedIds.includes(l.id)).map((l) => l.id);
     const results = s.run(
-        s.selectedIds.map((id): Command => ({ type: "duplicate", target: id })),
+        [...selectionTargets(), ...lights].map((target): Command => ({ type: "duplicate", target })),
         { select: false }
     );
     s.selectMany(results.flatMap((r) => (r.ok ? r.created : [])));
+}
+
+// The group the selection is, when it's exactly one whole group.
+export function selectedGroup(): string | null {
+    const s = useScene.getState();
+    const objects = selectedObjects();
+    const group = objects[0]?.group;
+    if (!group || objects.length < 2 || objects.some((o) => o.group !== group)) return null;
+    return groupMembers(s.doc, group).every((m) => s.selectedIds.includes(m.id)) ? group : null;
 }
 
 export function groupSelection(name?: string) {
     const objects = selectedObjects();
     if (objects.length < 2) return;
     const s = useScene.getState();
+    const current = selectedGroup();
+    const base = name?.trim() || "Group";
+    // Already that one group: grouping it again changes nothing.
+    if (current && (!name?.trim() || current === base)) return;
     const taken = new Set([...groupNames(s.doc), ...s.doc.objects.map((o) => o.name), ...s.doc.lights.map((l) => l.name)]);
-    let group = name?.trim() || "Group";
-    for (let i = 2; taken.has(group); i++) group = `${name?.trim() || "Group"} ${i}`;
+    if (current) taken.delete(current);
+    let group = base;
+    for (let i = 2; taken.has(group); i++) group = `${base} ${i}`;
     s.run({ type: "group", name: group, targets: objects.map((o) => o.id) });
 }
 

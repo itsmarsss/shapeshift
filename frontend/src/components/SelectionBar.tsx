@@ -15,7 +15,7 @@ import { ColorPicker } from "./ColorPicker";
 import { Button, IconButton } from "./ui";
 
 // A small bar over the view for the selected shape, like Canva's: its color,
-// a copy, delete, editing its points, and a way into the inspector for
+// editing its points, a copy, delete, and a way into the Details panel for
 // everything else. It shows while the inspector is closed, so the big panel
 // can stay out of the way. While a shape's points are being edited it says so,
 // whether or not the inspector is open, with Done to finish; in Preview, the
@@ -52,8 +52,10 @@ const Bar = styled(m.div)`
         white-space: nowrap;
         font-weight: 600;
     }
-    .color {
-        width: 132px;
+    // Delete stays quiet until it's pointed at.
+    .delete:hover,
+    .delete:focus-visible {
+        color: var(--danger);
     }
     .hint {
         padding: 0 8px;
@@ -107,25 +109,25 @@ export function SelectionBar() {
                     <span className="name" title={selected.name}>
                         {selected.name}
                     </span>
-                    <div className="color">
-                        <ColorPicker
-                            value={selected.material.color}
-                            onChange={(color) => run({ type: "material", target: selected.id, color }, { coalesce: `color:${selected.id}` })}
-                            onCommit={endCoalesce}
-                        />
-                    </div>
+                    <ColorPicker
+                        swatchOnly
+                        value={selected.material.color}
+                        onChange={(color) => run({ type: "material", target: selected.id, color }, { coalesce: `color:${selected.id}` })}
+                        onCommit={endCoalesce}
+                    />
                     <span className="sep" />
-                    <IconButton title="Duplicate" onClick={() => run({ type: "duplicate", target: selected.id })}>
-                        <Copy size={16} />
-                    </IconButton>
-                    <IconButton title="Delete" onClick={() => run({ type: "remove", target: selected.id })} style={{ color: "var(--danger)" }}>
-                        <Trash size={16} />
-                    </IconButton>
                     <IconButton title="Edit points (Enter, or double-click the shape)" onClick={() => startEditPoints(selected.id)}>
                         <Polygon size={16} />
                     </IconButton>
+                    <IconButton title="Duplicate" onClick={() => run({ type: "duplicate", target: selected.id })}>
+                        <Copy size={16} />
+                    </IconButton>
                     <span className="sep" />
-                    <IconButton title="More settings (inspector)" onClick={() => useUI.getState().setShowInspector(true)}>
+                    <IconButton className="delete" title="Delete" onClick={() => run({ type: "remove", target: selected.id })}>
+                        <Trash size={16} />
+                    </IconButton>
+                    <span className="sep" />
+                    <IconButton title="More settings" onClick={() => useUI.getState().setShowInspector(true)}>
                         <SlidersHorizontal size={16} />
                     </IconButton>
                 </Bar>

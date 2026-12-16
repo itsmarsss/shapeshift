@@ -179,9 +179,10 @@ describe("lights", () => {
 
     it("moves, renames, duplicates and removes lights with the object commands", () => {
         s().run({ type: "addLight", light: "point" });
-        s().run({ type: "transform", target: "Point Light", position: [0, 1, 0], relative: true });
+        s().run({ type: "transform", target: "Bulb", position: [0, 1, 0], relative: true });
         expect(s().doc.lights[0].position).toEqual([2, 4, 2]);
-        s().run({ type: "rename", target: "Point Light", name: "Bulb" });
+        s().run({ type: "rename", target: "Bulb", name: "Desk light" });
+        s().run({ type: "rename", target: "Desk light", name: "Bulb" });
         s().run({ type: "duplicate", target: "Bulb" });
         expect(s().doc.lights.map((l) => l.name)).toEqual(["Bulb", "Bulb 2"]);
         s().run({ type: "remove", target: "Bulb" });
@@ -196,6 +197,9 @@ describe("lights", () => {
         expect(s().doc.lights[0].name).toBe("Lamp 2");
         expect(s().run({ type: "updateLight", target: "Lamp", intensity: 1 })[0].ok).toBe(false);
         expect(s().run({ type: "material", target: "Lamp 2", color: "#ff0000" })[0].ok).toBe(false);
+        // A rename can't make two things share a name.
+        s().run({ type: "rename", target: "Lamp 2", name: "Lamp" });
+        expect(s().doc.lights[0].name).toBe("Lamp 2");
     });
 
     it("loads scenes saved before lights existed", () => {
