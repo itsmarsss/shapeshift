@@ -4,6 +4,8 @@ import { useScene } from "./store";
 import { ImportProblem, importModel, modelKind, modelName } from "./modelImport";
 import { frameSelection } from "../viewport/frame";
 import { toast } from "../ui/toast";
+import { useCollab } from "../collab/session";
+import { ROOM_LIMITS } from "@shapeshift/shared/collab/protocol";
 
 // Moves objects that rest on the floor in the middle over to x, z.
 export function placeAt(objects: SceneObject[], x: number, z: number): SceneObject[] {
@@ -25,6 +27,14 @@ export function freeGroupName(doc: SceneDoc, name: string): string {
     for (let i = 2; ; i++) if (!used.has(`${name} ${i}`)) return `${name} ${i}`;
 }
 
+// A live room sends each change as one message, and the room refuses ones
+// over its limit. Adding and grouping a model sends all of it, plus a little
+// for each part, so it has to fit with room to spare.
+export function fitsInRoom(objects: SceneObject[]): boolean {
+    const size = JSON.stringify(objects).length + objects.length * 200;
+    return size <= ROOM_LIMITS.messageBytes - 20_000;
+}
+
 // Adds a model file to the scene in an empty spot, as one undo step, then
 // selects it and shows it. Used by File > Add a 3D model and by dropping a
 // file on the editor. Problems are told in a toast.
@@ -42,6 +52,10 @@ export async function addModelFile(file: File) {
     }
     if (!objects.length) {
         toast("That file has no shapes in it.");
+        return;
+    }
+    if (useCollab.getState().roomId && !fitsInRoom(objects)) {
+        toast("This model is too detailed to add in a live room. Try a simpler version of it.");
         return;
     }
     const { doc, run, endCoalesce, selectMany } = useScene.getState();
