@@ -1,15 +1,25 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import styled from "styled-components";
+import { AnimatePresence } from "motion/react";
 import { Modal } from "../components/Modal";
-import { Cube, Database, Hand, HandPointing, Keyboard, Monitor, PencilSimple, Sparkle, X } from "@phosphor-icons/react";
+import { Dialog as Ask, Question } from "../account/Dialog";
+import { BookOpen, Cube, Database, Hand, Keyboard, Monitor, PencilSimple, Sparkle, X } from "@phosphor-icons/react";
 import { ModelPicker } from "../components/assistant/ModelPicker";
 import { useModelChoice } from "../assistant/modelChoice";
-import { useUI } from "../ui/store";
+import { useUI, type SettingsSection } from "../ui/store";
 import { useHands } from "../hands/tracker";
 import { useSettings, type Settings } from "./store";
 import { Button, IconButton, Segment, Segmented, Select } from "../components/ui";
 
 const PHONE = "(max-width: 560px)";
+
+// On a phone the tabs wrap in rows instead of running down the side.
+const watchPhone = (change: () => void) => {
+    const mq = window.matchMedia(PHONE);
+    mq.addEventListener("change", change);
+    return () => mq.removeEventListener("change", change);
+};
+const usePhone = () => useSyncExternalStore(watchPhone, () => window.matchMedia(PHONE).matches);
 
 // A fixed height on wide screens, so switching tabs doesn't make it jump. On a
 // phone it's only as tall as what's in it.
@@ -205,6 +215,9 @@ const DangerButton = styled(Button).attrs({ $variant: "danger" as const })`
     font-weight: 500;
 `;
 
+// Things in Settings that are asked about first.
+type Asking = "reset" | "forget";
+
 // What a gesture does, in the gesture guide.
 const Does = styled.span`
     color: var(--text-muted);
@@ -224,7 +237,7 @@ const GESTURES: [string, [string, string][]][] = [
             ["Pinch a button, let go", "Presses it"],
             ["Pinch a panel and move", "Scrolls it"],
             ["Pinch a slider and move", "Sets it"],
-            ["Open palm, held still", "Hand menu: shapes, undo, redo, fit view, talk"],
+            ["Open palm, held still", "Hand menu: shapes, undo, fit view, talk"],
         ],
     ],
     [
@@ -241,7 +254,7 @@ const GESTURES: [string, [string, string][]][] = [
         [
             ["Tap the other hand on empty space", "Leaves a copy behind"],
             ["Tap the other hand on another shape", "Selects that too (tap again to deselect)"],
-            ["Open the other palm", "Menu for the shape: colour, duplicate, hole, delete"],
+            ["Open the other palm", "Menu for the shape: color, duplicate, hole, delete"],
         ],
     ],
     [
@@ -433,6 +446,7 @@ const SHORTCUTS: [string, string[]][] = [
     ["Open assistant", [MOD, "L"]],
     ["Focus the assistant", ["/"]],
     ["Open settings", [MOD, ","]],
+    ["Show these shortcuts", ["?"]],
 ];
 
 const SECTIONS = [
@@ -441,10 +455,10 @@ const SECTIONS = [
     { id: "editing", label: "Editing", Icon: PencilSimple },
     { id: "assistant", label: "Assistant", Icon: Sparkle },
     { id: "hands", label: "Hand control", Icon: Hand },
-    { id: "gestures", label: "Gesture guide", Icon: HandPointing },
+    { id: "gestures", label: "Gesture guide", Icon: BookOpen },
     { id: "shortcuts", label: "Shortcuts", Icon: Keyboard },
     { id: "data", label: "Data", Icon: Database },
-] as const;
+] as const satisfies readonly { id: SettingsSection; label: string; Icon: unknown }[];
 
 type SectionId = (typeof SECTIONS)[number]["id"];
 
@@ -460,9 +474,15 @@ function AssistantSection() {
     );
 }
 
-function Section({ id }: { id: SectionId }) {
-    const reset = useSettings((s) => s.reset);
+function forgetSavedScene() {
+    try {
+        localStorage.removeItem("shapeshift-scene");
+    } catch (error) {
+        console.warn("Couldn't remove the saved scene", error);
+    }
+}
 
+function Section({ id, ask }: { id: SectionId; ask: (what: Asking) => void }) {
     switch (id) {
         case "appearance":
             return (
@@ -481,11 +501,23 @@ function Section({ id }: { id: SectionId }) {
                         <Choice
                             k="quality"
                             options={[
-                                { value: "performance", label: "Fast" },
+                                { value: "performance", label: "Smooth" },
                                 { value: "balanced", label: "Balanced" },
                                 { value: "sharp", label: "Sharp" },
                             ]}
                         />
+                    </Row>
+                    <Row label="Take the quick tour">
+                        <Button
+                            type="button"
+                            $variant="outline"
+                            onClick={() => {
+                                useUI.getState().setShowSettings(false);
+                                useUI.getState().setShowOnboarding(true);
+                            }}
+                        >
+                            Start
+                        </Button>
                     </Row>
                 </Group>
             );
@@ -500,7 +532,7 @@ function Section({ id }: { id: SectionId }) {
                         <Row label="Axis lines">
                             <Toggle k="showAxes" />
                         </Row>
-                        <Row label="Shadows in Preview">
+                        <Row label="Shadows in preview">
                             <Toggle k="shadows" />
                         </Row>
                     </Group>
@@ -639,28 +671,14 @@ function Section({ id }: { id: SectionId }) {
         case "data":
             return (
                 <Group>
-                    <Row label="Share anonymous usage" hint="Counts like how long a first creation takes and crash reports, with nothing that says who you are. Helps us make ShapeShift easier.">
+                    <Row label="Share anonymous usage" hint="Sends anonymous timings and crash reports, never who you are. Helps us make ShapeShift easier.">
                         <Toggle k="shareUsage" />
-                    </Row>
-                    <Row label="Show the intro again">
-                        <Button
-                            type="button"
-                            $variant="outline"
-                            onClick={() => {
-                                useUI.getState().setShowSettings(false);
-                                useUI.getState().setShowOnboarding(true);
-                            }}
-                        >
-                            Show
-                        </Button>
                     </Row>
                     <Row label="Reset settings" hint="Puts every setting back to its default">
                         <Button
                             type="button"
                             $variant="outline"
-                            onClick={() => {
-                                if (confirm("Reset all settings?")) reset();
-                            }}
+                            onClick={() => ask("reset")}
                         >
                             Reset
                         </Button>
@@ -668,14 +686,7 @@ function Section({ id }: { id: SectionId }) {
                     <Row label="Forget the saved scene" hint="Removes the autosaved copy from this browser">
                         <DangerButton
                             type="button"
-                            onClick={() => {
-                                if (!confirm("Remove the autosaved scene from this browser?")) return;
-                                try {
-                                    localStorage.removeItem("shapeshift-scene");
-                                } catch (error) {
-                                    console.warn("Couldn't remove the saved scene", error);
-                                }
-                            }}
+                            onClick={() => ask("forget")}
                         >
                             Forget
                         </DangerButton>
@@ -688,10 +699,25 @@ function Section({ id }: { id: SectionId }) {
 export function SettingsModal() {
     const open = useUI((s) => s.showSettings);
     const setOpen = useUI((s) => s.setShowSettings);
-    const [section, setSection] = useState<SectionId>("appearance");
-    const close = useCallback(() => setOpen(false), [setOpen]);
+    const asked = useUI((s) => s.settingsSection);
+    const [section, setSection] = useState<SectionId>(asked ?? "appearance");
+    // Opened at a given tab (from the camera error, or "?"): go there before
+    // it paints, and clear the request so a plain open later isn't sent there.
+    useLayoutEffect(() => {
+        if (!open || !asked) return;
+        setSection(asked);
+        useUI.setState({ settingsSection: null });
+    }, [open, asked]);
+    const reset = useSettings((s) => s.reset);
+    const [asking, setAsking] = useState<Asking | null>(null);
+    const askingNow = useRef(asking);
+    askingNow.current = asking;
+    const stopAsking = useCallback(() => setAsking(null), []);
+    // Escape reaches both boxes while a question is up; it only closes the question.
+    const close = useCallback(() => (askingNow.current ? setAsking(null) : setOpen(false)), [setOpen]);
     const nav = useRef<HTMLDivElement>(null);
     const id = useId();
+    const phone = usePhone();
 
     if (!open) return null;
     const current = SECTIONS.find((s) => s.id === section)!;
@@ -709,38 +735,80 @@ export function SettingsModal() {
     }
 
     return (
-        <Dialog label="Settings" onClose={close}>
-            <Side>
-                <NavTitle id={`${id}-title`}>Settings</NavTitle>
-                <Nav ref={nav} role="tablist" aria-orientation="vertical" aria-labelledby={`${id}-title`} onKeyDown={onNavKey}>
-                    {SECTIONS.map(({ id: tab, label, Icon }) => (
-                        <NavItem
-                            key={tab}
-                            type="button"
-                            role="tab"
-                            id={`${id}-tab-${tab}`}
-                            aria-selected={tab === section}
-                            aria-controls={`${id}-panel`}
-                            tabIndex={tab === section ? 0 : -1}
-                            $active={tab === section}
-                            onClick={() => setSection(tab)}
-                        >
-                            <Icon size={16} />
-                            {label}
-                        </NavItem>
-                    ))}
-                </Nav>
-            </Side>
-            <Main>
-                <Header>{current.label}</Header>
-                <Body role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${section}`}>
-                    <Section id={section} />
-                </Body>
-            </Main>
-            <Close title="Close" onClick={close}>
-                <X size={16} />
-            </Close>
-        </Dialog>
+        <>
+            <Dialog label="Settings" onClose={close}>
+                <Side>
+                    <NavTitle id={`${id}-title`}>Settings</NavTitle>
+                    <Nav ref={nav} role="tablist" aria-orientation={phone ? "horizontal" : "vertical"} aria-labelledby={`${id}-title`} onKeyDown={onNavKey}>
+                        {SECTIONS.map(({ id: tab, label, Icon }) => (
+                            <NavItem
+                                key={tab}
+                                type="button"
+                                role="tab"
+                                id={`${id}-tab-${tab}`}
+                                aria-selected={tab === section}
+                                aria-controls={`${id}-panel`}
+                                tabIndex={tab === section ? 0 : -1}
+                                $active={tab === section}
+                                onClick={() => setSection(tab)}
+                            >
+                                <Icon size={16} />
+                                {label}
+                            </NavItem>
+                        ))}
+                    </Nav>
+                </Side>
+                <Main>
+                    <Header>{current.label}</Header>
+                    <Body role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${section}`}>
+                        <Section id={section} ask={setAsking} />
+                    </Body>
+                </Main>
+                <Close title="Close" onClick={close}>
+                    <X size={16} />
+                </Close>
+            </Dialog>
+            <AnimatePresence>
+                {asking === "reset" && (
+                    <Ask key="reset" title="Reset all settings?" width={360} onClose={stopAsking}>
+                        <Question>
+                            <p>Every setting goes back to how it started. Your scene stays as it is.</p>
+                            <div>
+                                <Button onClick={stopAsking}>Cancel</Button>
+                                <Button
+                                    $variant="outline"
+                                    data-autofocus
+                                    onClick={() => {
+                                        setAsking(null);
+                                        reset();
+                                    }}
+                                >
+                                    Reset
+                                </Button>
+                            </div>
+                        </Question>
+                    </Ask>
+                )}
+                {asking === "forget" && (
+                    <Ask key="forget" title="Forget the saved scene?" width={360} onClose={stopAsking}>
+                        <Question>
+                            <p>This removes the copy kept in this browser. The scene on screen stays open.</p>
+                            <div>
+                                <Button onClick={stopAsking}>Cancel</Button>
+                                <DangerButton
+                                    onClick={() => {
+                                        setAsking(null);
+                                        forgetSavedScene();
+                                    }}
+                                >
+                                    Forget
+                                </DangerButton>
+                            </div>
+                        </Question>
+                    </Ask>
+                )}
+            </AnimatePresence>
+        </>
     );
 }
 

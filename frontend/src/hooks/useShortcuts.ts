@@ -44,6 +44,13 @@ export function useShortcuts() {
             }
             if (isTyping(e.target) || ui.showSettings || ui.showOnboarding || dialogOpen()) return;
 
+            // "?" lists the keyboard shortcuts.
+            if (e.key === "?" && !mod) {
+                e.preventDefault();
+                ui.openSettings("shortcuts");
+                return;
+            }
+
             // Arrow keys nudge the selection along the floor, one snap step
             // (or a tenth of a metre), ten times that with Shift. With Alt, up
             // and down raise and lower it instead.
