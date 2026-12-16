@@ -106,7 +106,7 @@ export const DEFAULT_LIGHTS: Record<LightType, Omit<Light, "id" | "name" | "type
     directional: { position: [5, 8, 4], aim: [0, 0, 0], color: "#ffffff", intensity: 2, distance: 0, angle: Math.PI / 6 },
 };
 
-const LIGHT_LABELS: Record<LightType, string> = { point: "Point Light", spot: "Spot Light", directional: "Sun" };
+const LIGHT_LABELS: Record<LightType, string> = { point: "Bulb", spot: "Spotlight", directional: "Sun" };
 
 type LightFields = Partial<Pick<Light, "position" | "aim" | "color" | "intensity" | "distance" | "angle">>;
 
@@ -126,7 +126,7 @@ function applyToLight(doc: SceneDoc, light: Light, cmd: Command, newId: () => st
             removeTracksFor(doc.animation, new Set([light.id]));
             return { ok: true, created: [] };
         case "rename":
-            light.name = cmd.name;
+            light.name = uniqueName(doc, cmd.name, light.id);
             return { ok: true, created: [] };
         case "duplicate": {
             const id = newId();
@@ -233,8 +233,10 @@ function applyToGroup(doc: SceneDoc, group: string, members: SceneObject[], cmd:
     }
 }
 
-export function uniqueName(doc: SceneDoc, base: string): string {
-    const taken = new Set([...doc.objects.map((o) => o.name), ...doc.lights.map((l) => l.name)]);
+// `self` is left out of the names in use, so renaming a thing to its own
+// name keeps it.
+export function uniqueName(doc: SceneDoc, base: string, self?: string): string {
+    const taken = new Set([...doc.objects, ...doc.lights].filter((x) => x.id !== self).map((x) => x.name));
     if (!taken.has(base)) return base;
     for (let i = 2; ; i++) {
         const candidate = `${base} ${i}`;
@@ -638,7 +640,7 @@ export function applyCommand(doc: SceneDoc, cmd: Command, newId: () => string): 
             if (cmd.transmission !== undefined) obj.material.transmission = cmd.transmission;
             return { ok: true, created: [] };
         case "rename":
-            obj.name = cmd.name;
+            obj.name = uniqueName(doc, cmd.name, obj.id);
             return { ok: true, created: [] };
         case "geometry":
             obj.geometry = cmd.geometry;
