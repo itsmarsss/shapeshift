@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import styled from "styled-components";
 import { Modal } from "../components/Modal";
-import { Cube, Database, Hand, HandPointing, Keyboard, Monitor, PencilSimple, Sparkle, X } from "@phosphor-icons/react";
+import { BookOpen, Cube, Database, Hand, Keyboard, Monitor, PencilSimple, Sparkle, X } from "@phosphor-icons/react";
 import { ModelPicker } from "../components/assistant/ModelPicker";
 import { useModelChoice } from "../assistant/modelChoice";
 import { useUI } from "../ui/store";
@@ -224,7 +224,7 @@ const GESTURES: [string, [string, string][]][] = [
             ["Pinch a button, let go", "Presses it"],
             ["Pinch a panel and move", "Scrolls it"],
             ["Pinch a slider and move", "Sets it"],
-            ["Open palm, held still", "Hand menu: shapes, undo, redo, fit view, talk"],
+            ["Open palm, held still", "Hand menu: shapes, undo, fit view, talk"],
         ],
     ],
     [
@@ -241,7 +241,7 @@ const GESTURES: [string, [string, string][]][] = [
         [
             ["Tap the other hand on empty space", "Leaves a copy behind"],
             ["Tap the other hand on another shape", "Selects that too (tap again to deselect)"],
-            ["Open the other palm", "Menu for the shape: colour, duplicate, hole, delete"],
+            ["Open the other palm", "Menu for the shape: color, duplicate, hole, delete"],
         ],
     ],
     [
@@ -441,7 +441,7 @@ const SECTIONS = [
     { id: "editing", label: "Editing", Icon: PencilSimple },
     { id: "assistant", label: "Assistant", Icon: Sparkle },
     { id: "hands", label: "Hand control", Icon: Hand },
-    { id: "gestures", label: "Gesture guide", Icon: HandPointing },
+    { id: "gestures", label: "Gesture guide", Icon: BookOpen },
     { id: "shortcuts", label: "Shortcuts", Icon: Keyboard },
     { id: "data", label: "Data", Icon: Database },
 ] as const;
@@ -500,7 +500,7 @@ function Section({ id }: { id: SectionId }) {
                         <Row label="Axis lines">
                             <Toggle k="showAxes" />
                         </Row>
-                        <Row label="Shadows in Preview">
+                        <Row label="Shadows in preview">
                             <Toggle k="shadows" />
                         </Row>
                     </Group>
@@ -639,7 +639,7 @@ function Section({ id }: { id: SectionId }) {
         case "data":
             return (
                 <Group>
-                    <Row label="Share anonymous usage" hint="Counts like how long a first creation takes and crash reports, with nothing that says who you are. Helps us make ShapeShift easier.">
+                    <Row label="Share anonymous usage" hint="Sends anonymous timings and crash reports, never who you are. Helps us make ShapeShift easier.">
                         <Toggle k="shareUsage" />
                     </Row>
                     <Row label="Show the intro again">

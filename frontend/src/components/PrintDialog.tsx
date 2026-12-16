@@ -128,7 +128,7 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
                         min={1}
                         max={2000}
                         value={size}
-                        aria-label="Size in millimetres"
+                        aria-label="Size in millimeters"
                         onChange={(e) => setSize(Number(e.target.value))}
                     />
                     mm
