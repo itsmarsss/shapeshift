@@ -7,6 +7,8 @@ import { useAccount } from "../account/store";
 import { TEMPLATES, buildTemplate } from "../scene/templates";
 import { LIBRARY, libraryPreview } from "../scene/library";
 import { useThumbnails } from "../scene/useThumbnails";
+import { useCsgReady } from "../site/thumbnails";
+import { PICKS, forPrint } from "./picks";
 import { editorLinks } from "../home/links";
 import { SiteShell } from "../site/SiteShell";
 import { PrimaryAction, SecondaryAction, appearing, entering } from "../site/parts";
@@ -26,9 +28,6 @@ const SHOWCASE = [
     { doc: libraryItem("car"), grab: "Pinch to spin it round", say: "“Paint it blue”" },
 ];
 
-// The templates, in the order they're shown. The cabin goes last, since the
-// story has just shown it.
-const PICKS = ["solar-system", "snowman", "house", "water", "product", "cabin"].map((id) => TEMPLATES.find((t) => t.id === id)!);
 const SHOWCASE_MS = 7000;
 const FADE_MS = 350;
 
@@ -305,8 +304,12 @@ export default function LandingPage() {
             setFading(false);
         };
     }, [still]);
-    const docs = useMemo(() => PICKS.map(buildTemplate), []);
-    const pictures = useThumbnails(docs, 480, 360);
+    const docs = useMemo(() => PICKS.map((t) => (forPrint(t) ? null : buildTemplate(t))), []);
+    const csg = useCsgReady();
+    const printDocs = useMemo(() => (csg ? PICKS.map((t) => (forPrint(t) ? buildTemplate(t) : null)) : []), [csg]);
+    const scenePictures = useThumbnails(docs, 480, 360);
+    const printPictures = useThumbnails(printDocs, 480, 360);
+    const pictures = PICKS.map((_, i) => scenePictures[i] ?? printPictures[i] ?? null);
 
     // Signed in after all (on another tab, or with this page open): their scenes.
     useEffect(() => {
@@ -357,7 +360,7 @@ export default function LandingPage() {
 
                 <Section>
                     <h2>Start from something</h2>
-                    <p>Open a template and make it yours. Every piece stays editable.</p>
+                    <p>Open a template and make it yours, or make something to 3D print. Every piece stays editable.</p>
                     <Grid>
                         {PICKS.map((t, i) => (
                             <Pick key={t.id} href={editorLinks.template(t.id)} style={at(i)}>

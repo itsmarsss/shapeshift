@@ -1,6 +1,16 @@
 import { useEffect, useMemo } from "react";
 import type { SceneDoc } from "@shapeshift/shared/scene/schema";
 import { useThumbnails } from "../scene/useThumbnails";
+import { loadCsg, useCsg } from "../scene/csg";
+
+// Things to print have holes, and a picture drawn before the library that
+// cuts them has loaded shows them solid. Starts loading it, and says when
+// it's in, so those pictures can wait for it.
+export function useCsgReady(): boolean {
+    const ready = useCsg((s) => s.ready);
+    useEffect(() => void loadCsg(), []);
+    return ready;
+}
 
 const PREFIX = "shapeshift-thumb-v2:";
 // Ids already stored this visit, so each picture is written once rather than
