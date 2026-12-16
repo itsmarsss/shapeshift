@@ -91,7 +91,7 @@ const mm = (v: number) => Math.round(v * PRINT_MM_PER_UNIT * 10) / 10;
 // What the model reads first about a scene made for printing: the numbers it
 // sends are still scene units, at 100 mm each.
 export const PRINT_NOTE =
-    "This scene is made for 3D printing. One unit prints as 100 mm, so 0.5 is 50 mm and 0.03 is 3 mm. Each object also says the size it prints at in mm. Give sizes and positions in units: a 50 mm keychain is 0.5 wide, a 3 mm thick base is 0.03 tall.";
+    "This scene is made for 3D printing, so here one unit prints as 100 mm, not a metre: 0.5 is 50 mm and 0.03 is 3 mm. Each object also says the size it prints at in mm. Give sizes and positions in units: a 50 mm keychain is 0.5 wide, a 3 mm thick base is 0.03 tall.";
 
 // With forPrint, also the size it prints at, in millimetres.
 export function describeObject(o: SceneObject, selectedId: string | null = null, forPrint = false): string {
