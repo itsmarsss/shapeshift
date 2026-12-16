@@ -4,11 +4,11 @@ import { ArrowRight, Cube, Plus } from "@phosphor-icons/react";
 import { useAccount } from "../account/store";
 import { SceneCard } from "../account/SceneCard";
 import { useScene } from "../scene/store";
-import { TEMPLATES, buildTemplate } from "../scene/templates";
+import { PRINT_TEMPLATES, TEMPLATES, buildTemplate } from "../scene/templates";
 import { useThumbnails } from "../scene/useThumbnails";
 import { editorLinks } from "./links";
 import { SiteShell } from "../site/SiteShell";
-import { useCachedThumbnails } from "../site/thumbnails";
+import { useCachedThumbnails, useCsgReady } from "../site/thumbnails";
 import { Container, Empty, SectionHead, TileArt, TileCaption, Tiles, appearing, entering, tile } from "../site/parts";
 
 const HeroScene = lazy(() => import("../landing/HeroScene"));
@@ -235,6 +235,10 @@ export default function HomePage() {
     const [localImage] = useThumbnails(localDocs);
     const templates = useMemo(() => TEMPLATES.map((t) => ({ id: `template-${t.id}`, doc: buildTemplate(t) })), []);
     const templateImages = useCachedThumbnails(templates);
+    // Their pictures show the holes, so they wait for the library that cuts them.
+    const csg = useCsgReady();
+    const printTemplates = useMemo(() => (csg ? PRINT_TEMPLATES.map((t) => ({ id: `template-${t.id}`, doc: buildTemplate(t) })) : []), [csg]);
+    const printImages = useCachedThumbnails(printTemplates);
     const firstName = user?.name?.split(" ")[0];
     const [idea, setIdea] = useState("");
     // Someone with work to come back to is welcomed back; a new account isn't.
@@ -259,6 +263,21 @@ export default function HomePage() {
                 {TEMPLATES.map((t, i) => (
                     <Starter key={t.id} href={editorLinks.template(t.id)} title={t.blurb} style={{ "--i": i + 3 } as CSSProperties}>
                         <TileArt aria-busy={!templateImages[i]}>{templateImages[i] ? <img src={templateImages[i]!} alt="" /> : null}</TileArt>
+                        <TileCaption>
+                            <b>{t.name}</b>
+                            <small>{t.blurb}</small>
+                        </TileCaption>
+                    </Starter>
+                ))}
+            </Tiles>
+            <SectionHead>
+                <h2>Things to print</h2>
+                <span>Ready for a 3D printer</span>
+            </SectionHead>
+            <Tiles $min={180}>
+                {PRINT_TEMPLATES.map((t, i) => (
+                    <Starter key={t.id} href={editorLinks.template(t.id)} title={t.blurb} style={{ "--i": TEMPLATES.length + i + 3 } as CSSProperties}>
+                        <TileArt aria-busy={!printImages[i]}>{printImages[i] ? <img src={printImages[i]!} alt="" /> : null}</TileArt>
                         <TileCaption>
                             <b>{t.name}</b>
                             <small>{t.blurb}</small>
