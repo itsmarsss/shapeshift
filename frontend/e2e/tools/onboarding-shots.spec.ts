@@ -89,7 +89,7 @@ for (const theme of ['light', 'dark'] as const) {
       localStorage.setItem('shapeshift-onboarded', '1')
       localStorage.setItem('shapeshift-first-steps', JSON.stringify({ active: false, done: [] }))
     })
-    await open(page, '/edit?record&template=snowman')
+    await open(page, '/edit?record&debug&template=snowman')
     await page.getByTitle('Turn on hand control').click()
     await expect(page.getByRole('button', { name: 'Readings' })).toBeVisible({ timeout: 150_000 })
     await page.getByRole('button', { name: 'Readings' }).click()
