@@ -165,43 +165,44 @@ export const TEMPLATES: Template[] = [
     { id: "product", name: "Product shot", blurb: "A spinning ring on a pedestal", commands: productShot },
 ];
 
-// Things to 3D print. They're built at the editor's usual size, a few units
-// across, and each unit prints as 10 mm, so the print dialog starts at a size
-// that fits in a hand: a 52 mm keychain, a 90 mm coaster. Every part rests on
-// the ground (the print bed), and raised parts sit right on top of their base.
-const PRINT_SCALE: Command = { type: "printScale", mm: 10 };
+// Things to 3D print, built at their real size: one unit prints as 100 mm,
+// as everywhere, so the 0.52 unit keychain is a 52 mm keychain and the Details
+// panel says so. Each marks its scene as made for printing, so sizes show in
+// millimetres. Every part rests on the ground (the print bed), and raised
+// parts sit right on top of their base.
+const FOR_PRINT: Command = { type: "forPrint", on: true };
 
 // A pill-shaped tag with a ring hole at one end and a raised name.
 const keychain: Command[] = [
-    PRINT_SCALE,
-    { type: "add", primitive: "box", name: "Tag", geometry: { type: "box", width: 5.2, height: 0.3, depth: 2, radius: 1 }, position: [0, 0.15, 0], color: "#4c8bf5" },
+    FOR_PRINT,
+    { type: "add", primitive: "box", name: "Tag", geometry: { type: "box", width: 0.52, height: 0.03, depth: 0.2, radius: 0.1 }, position: [0, 0.015, 0], color: "#4c8bf5" },
     // Taller than the tag, so it cuts clean through.
-    { type: "add", primitive: "cylinder", name: "Ring hole", geometry: { type: "cylinder", radiusTop: 0.3, radiusBottom: 0.3, height: 0.6 }, position: [-1.6, 0.15, 0] },
+    { type: "add", primitive: "cylinder", name: "Ring hole", geometry: { type: "cylinder", radiusTop: 0.03, radiusBottom: 0.03, height: 0.06 }, position: [-0.16, 0.015, 0] },
     { type: "hole", target: "Ring hole", hole: true },
-    { type: "add", primitive: "text", name: "Name", geometry: { type: "text", text: "Alex", size: 1, height: 0.2 }, position: [0.65, 0.4, 0], color: "#ffffff" },
+    { type: "add", primitive: "text", name: "Name", geometry: { type: "text", text: "Alex", size: 0.1, height: 0.02 }, position: [0.065, 0.04, 0], color: "#ffffff" },
     { type: "group", name: "Keychain", targets: ["Tag", "Ring hole", "Name"] },
     { type: "environment", preset: "studio" },
 ];
 
 // A sign for a door, with a hole at each end for a string or a screw.
 const doorSign: Command[] = [
-    PRINT_SCALE,
-    { type: "add", primitive: "box", name: "Board", geometry: { type: "box", width: 10, height: 0.3, depth: 3.6, radius: 0.6 }, position: [0, 0.15, 0], color: "#f4f1ea" },
-    { type: "add", primitive: "cylinder", name: "Left hole", geometry: { type: "cylinder", radiusTop: 0.2, radiusBottom: 0.2, height: 0.6 }, position: [-4.35, 0.15, 0] },
-    { type: "add", primitive: "cylinder", name: "Right hole", geometry: { type: "cylinder", radiusTop: 0.2, radiusBottom: 0.2, height: 0.6 }, position: [4.35, 0.15, 0] },
+    FOR_PRINT,
+    { type: "add", primitive: "box", name: "Board", geometry: { type: "box", width: 1, height: 0.03, depth: 0.36, radius: 0.06 }, position: [0, 0.015, 0], color: "#f4f1ea" },
+    { type: "add", primitive: "cylinder", name: "Left hole", geometry: { type: "cylinder", radiusTop: 0.02, radiusBottom: 0.02, height: 0.06 }, position: [-0.435, 0.015, 0] },
+    { type: "add", primitive: "cylinder", name: "Right hole", geometry: { type: "cylinder", radiusTop: 0.02, radiusBottom: 0.02, height: 0.06 }, position: [0.435, 0.015, 0] },
     { type: "hole", target: "Left hole", hole: true },
     { type: "hole", target: "Right hole", hole: true },
-    { type: "add", primitive: "text", name: "Words", geometry: { type: "text", text: "Welcome", size: 1.2, height: 0.2 }, position: [0, 0.4, 0], color: "#2f3b52" },
+    { type: "add", primitive: "text", name: "Words", geometry: { type: "text", text: "Welcome", size: 0.12, height: 0.02 }, position: [0, 0.04, 0], color: "#2f3b52" },
     { type: "group", name: "Door sign", targets: ["Board", "Left hole", "Right hole", "Words"] },
     { type: "environment", preset: "studio" },
 ];
 
 // A rounded square with a raised ring and star on top.
 const coaster: Command[] = [
-    PRINT_SCALE,
-    { type: "add", primitive: "box", name: "Base", geometry: { type: "box", width: 9, height: 0.4, depth: 9, radius: 1.2 }, position: [0, 0.2, 0], color: "#e9d8bd" },
-    { type: "add", primitive: "tube", name: "Ring", geometry: { type: "tube", radius: 3.4, thickness: 0.3, height: 0.15 }, position: [0, 0.475, 0], color: "#c0533a" },
-    { type: "add", primitive: "star", name: "Star", geometry: { type: "star", radius: 1.8, innerRadius: 0.8, points: 5, height: 0.15 }, position: [0, 0.475, 0.2], color: "#c0533a" },
+    FOR_PRINT,
+    { type: "add", primitive: "box", name: "Base", geometry: { type: "box", width: 0.9, height: 0.04, depth: 0.9, radius: 0.12 }, position: [0, 0.02, 0], color: "#e9d8bd" },
+    { type: "add", primitive: "tube", name: "Ring", geometry: { type: "tube", radius: 0.34, thickness: 0.03, height: 0.015 }, position: [0, 0.0475, 0], color: "#c0533a" },
+    { type: "add", primitive: "star", name: "Star", geometry: { type: "star", radius: 0.18, innerRadius: 0.08, points: 5, height: 0.015 }, position: [0, 0.0475, 0.02], color: "#c0533a" },
     { type: "group", name: "Coaster", targets: ["Base", "Ring", "Star"] },
     { type: "environment", preset: "studio" },
 ];
@@ -209,9 +210,9 @@ const coaster: Command[] = [
 // A star with a loop on its top point. The loop overlaps the point enough to
 // hold, and its hole starts right where the point ends.
 const ornament: Command[] = [
-    PRINT_SCALE,
-    { type: "add", primitive: "star", name: "Star", geometry: { type: "star", radius: 3, innerRadius: 1.4, points: 5, height: 0.4 }, position: [0, 0.2, 0], color: "#f2c14e" },
-    { type: "add", primitive: "tube", name: "Loop", geometry: { type: "tube", radius: 0.6, thickness: 0.35, height: 0.4 }, position: [0, 0.2, -3.25], color: "#f2c14e" },
+    FOR_PRINT,
+    { type: "add", primitive: "star", name: "Star", geometry: { type: "star", radius: 0.3, innerRadius: 0.14, points: 5, height: 0.04 }, position: [0, 0.02, 0], color: "#f2c14e" },
+    { type: "add", primitive: "tube", name: "Loop", geometry: { type: "tube", radius: 0.06, thickness: 0.035, height: 0.04 }, position: [0, 0.02, -0.325], color: "#f2c14e" },
     { type: "group", name: "Ornament", targets: ["Star", "Loop"] },
     { type: "environment", preset: "studio" },
 ];

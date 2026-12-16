@@ -558,7 +558,7 @@ function Section({ id, ask }: { id: SectionId; ask: (what: Asking) => void }) {
                 <>
                     <Group>
                         <GroupTitle>Units</GroupTitle>
-                        <Row label="Length">
+                        <Row label="Length" hint="Scenes made for 3D printing always show mm">
                             <Choice
                                 k="units"
                                 options={[

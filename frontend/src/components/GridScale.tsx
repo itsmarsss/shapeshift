@@ -2,7 +2,7 @@ import styled from "styled-components";
 import { useScene } from "../scene/store";
 import { useSettings } from "../settings/store";
 import { COMPACT } from "../ui/compact";
-import { formatLength } from "../ui/units";
+import { formatLength, useLengthUnit } from "../ui/units";
 import { useTools } from "../viewport/tools";
 
 const Note = styled.div`
@@ -23,7 +23,7 @@ const Note = styled.div`
 export function GridScale() {
     const step = useTools((s) => s.gridStep);
     const custom = useTools((s) => s.workplane !== null);
-    const units = useSettings((s) => s.units);
+    const units = useLengthUnit();
     const show = useSettings((s) => s.showGrid);
     const mode = useScene((s) => s.mode);
     const snap = useScene((s) => s.snap);

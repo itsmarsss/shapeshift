@@ -42,6 +42,7 @@ export function describeDiff(diff: DocDiff): string {
     if (entities.length === 0) {
         if (diff.environment) return diff.environment.after === "none" ? "Removed lighting preset" : `Lighting set to ${diff.environment.after}`;
         if (diff.animation) return "Edited animation";
+        if (diff.forPrint) return diff.forPrint.after ? "Made for 3D printing" : "Not for 3D printing";
         return "Edited scene";
     }
     const verbs = new Set(entities.map((e) => e.verb));

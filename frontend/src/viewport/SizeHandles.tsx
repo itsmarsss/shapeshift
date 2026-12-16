@@ -6,9 +6,8 @@ import type { Command, SceneObject, Vec3 } from "@shapeshift/shared/scene/schema
 import { boundsIn, objectMatrix } from "../scene/geometry";
 import { transformCommand } from "../scene/autokey";
 import { useScene } from "../scene/store";
-import { useSettings } from "../settings/store";
 import { usePalette } from "../settings/theme";
-import { formatLength } from "../ui/units";
+import { formatLength, useLengthUnit } from "../ui/units";
 import { worldBounds } from "../assistant/assistant";
 import { useTools, workplaneMatrix } from "./tools";
 import { addHandles } from "./handHandles";
@@ -120,7 +119,7 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
     const gl = useThree((s) => s.gl);
     const controls = useThree((s) => s.controls) as unknown as CameraControls | null;
     const workplane = useTools((s) => s.workplane);
-    const units = useSettings((s) => s.units);
+    const units = useLengthUnit();
     const snap = useScene((s) => s.snap);
     const palette = usePalette();
     const [hovered, setHovered] = useState<string | null>(null);

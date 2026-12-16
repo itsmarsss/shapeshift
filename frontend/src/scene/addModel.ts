@@ -37,7 +37,8 @@ export function fitsInRoom(objects: SceneObject[]): boolean {
 
 // Adds a model file to the scene in an empty spot, as one undo step, then
 // selects it and shows it. Used by File > Add a 3D model and by dropping a
-// file on the editor. Problems are told in a toast.
+// file on the editor. Problems are told in a toast. A print file (STL, OBJ)
+// marks the scene as made for printing.
 export async function addModelFile(file: File) {
     if (!modelKind(file.name)) {
         toast("That isn't a 3D model. ShapeShift can add .stl, .obj, .glb and .gltf files.");
@@ -61,6 +62,9 @@ export async function addModelFile(file: File) {
     const { doc, run, endCoalesce, selectMany } = useScene.getState();
     const [x, z] = freeSpot(doc);
     const key = `import:${Date.now()}`;
+    // STL and OBJ files are made for printing, so the scene reads in mm from
+    // then on, at the size the model prints.
+    if (modelKind(file.name) !== "gltf" && !doc.forPrint) run({ type: "forPrint", on: true }, { coalesce: key, select: false });
     const [inserted] = run({ type: "insert", objects: placeAt(objects, x, z) }, { coalesce: key, select: false });
     const ids = inserted?.ok ? inserted.created : [];
     if (!ids.length) return;

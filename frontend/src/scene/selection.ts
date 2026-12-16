@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DEFAULT_GEOMETRY, freeSpot, groupMembers, groupNames, restingAt, restingPose } from "./commands";
+import { freeSpot, groupMembers, groupNames, newShapeGeometry, restingAt, restingPose } from "./commands";
 import type { Axis, Command, Primitive, Vec3 } from "@shapeshift/shared/scene/schema";
 import { boundsIn, hullPoints } from "./geometry";
 import { useScene } from "./store";
@@ -164,9 +164,9 @@ function placeShape(primitive: Primitive) {
         const target = cameraControls()?.getTarget(new THREE.Vector3());
         if (!target) return s.run({ type: "add", primitive, color });
         const [x, z] = freeSpot(s.doc, [target.x, target.z]);
-        return s.run({ type: "add", primitive, color, position: restingAt(primitive, x, z) });
+        return s.run({ type: "add", primitive, color, position: restingAt(s.doc, primitive, x, z) });
     }
-    const geometry = DEFAULT_GEOMETRY[primitive];
+    const geometry = newShapeGeometry(s.doc, primitive);
     const turn = workplaneQuaternion(wp);
     const rotation = turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...restingPose(geometry, 1).rotation)));
     const normal = new THREE.Vector3(...wp.normal).normalize();
