@@ -17,7 +17,8 @@ function say(note: string) {
     clear = setTimeout(() => useRecording.setState({ note: null }), 7000);
 }
 
-function pickType() {
+// MP4 where the browser can make it, WebM otherwise.
+export function pickType() {
     const types = ["video/mp4;codecs=avc1", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
     return types.find((t) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(t));
 }

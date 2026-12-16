@@ -97,6 +97,10 @@ function bounds(onlySelection: boolean) {
     return box;
 }
 
+// The whole scene's bounds (flat ground planes left out), for the spinning
+// clip to circle. Null when the scene is empty.
+export const sceneBounds = () => bounds(false);
+
 export function frameScene() {
     withControls((c) => {
         const box = bounds(false);
