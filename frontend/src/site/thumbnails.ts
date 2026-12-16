@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import type { SceneDoc } from "@shapeshift/shared/scene/schema";
 import { useThumbnails } from "../scene/useThumbnails";
 
-const PREFIX = "shapeshift-thumb-v1:";
+const PREFIX = "shapeshift-thumb-v2:";
 // Ids already stored this visit, so each picture is written once rather than
 // every time another one finishes.
 const stored = new Set<string>();

@@ -160,11 +160,8 @@ export function Story() {
     useEffect(() => {
         const el = track.current;
         if (!el) return;
-        // Pages scroll inside the site frame rather than the window.
-        const scroller = el.closest<HTMLElement>("[data-scroller]") ?? undefined;
         const trigger = ScrollTrigger.create({
             trigger: el,
-            scroller,
             start: "top top",
             end: "bottom bottom",
             onUpdate: (self) => {
@@ -176,7 +173,6 @@ export function Story() {
         });
         const coming = ScrollTrigger.create({
             trigger: el,
-            scroller,
             start: "top bottom",
             end: "top top",
             onUpdate: (self) => void (approach.current = self.progress),

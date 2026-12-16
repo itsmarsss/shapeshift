@@ -69,7 +69,7 @@ const Ask = styled.form`
         padding: 0 18px;
         border: 0;
         border-radius: 8px;
-        background: var(--accent);
+        background: var(--accent-fill);
         color: var(--accent-text);
         font-weight: 600;
         white-space: nowrap;
@@ -124,7 +124,7 @@ const Continue = styled.a`
     }
     .art {
         position: relative;
-        aspect-ratio: 2 / 1;
+        height: 180px;
         background: var(--surface-raised);
         display: grid;
         place-items: center;
@@ -144,7 +144,7 @@ const Continue = styled.a`
         ${appearing}
     }
     .text {
-        padding: 28px;
+        padding: 18px 22px;
         display: flex;
         flex-direction: column;
         justify-content: center;
@@ -157,7 +157,7 @@ const Continue = styled.a`
         font-weight: 500;
     }
     b {
-        font-size: 20px;
+        font-size: 18px;
         letter-spacing: -0.015em;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -168,7 +168,7 @@ const Continue = styled.a`
         font-size: 13px;
     }
     .go {
-        margin-top: 14px;
+        margin-top: 10px;
         align-self: flex-start;
         display: inline-flex;
         align-items: center;
@@ -176,7 +176,7 @@ const Continue = styled.a`
         height: 38px;
         padding: 0 16px;
         border-radius: 10px;
-        background: var(--accent);
+        background: var(--accent-fill);
         color: var(--accent-text);
         font-weight: 600;
     }
@@ -191,10 +191,10 @@ const Continue = styled.a`
         grid-template-columns: 1fr;
 
         .art {
-            aspect-ratio: 16 / 10;
+            height: 160px;
         }
         .text {
-            padding: 16px 16px 18px;
+            padding: 14px 16px 16px;
         }
         b {
             font-size: 17px;
@@ -230,6 +230,7 @@ export default function HomePage() {
     }, [loaded, user]);
 
     const hasLocal = local.objects.length > 0 || local.lights.length > 0;
+    const shapes = local.objects.length;
     const localDocs = useMemo(() => [hasLocal ? local : null], [hasLocal, local]);
     const [localImage] = useThumbnails(localDocs);
     const templates = useMemo(() => TEMPLATES.map((t) => ({ id: `template-${t.id}`, doc: buildTemplate(t) })), []);
@@ -326,7 +327,10 @@ export default function HomePage() {
                         <div className="text">
                             <span className="kicker">Continue</span>
                             <b>{cloudId ? cloudTitle || "Untitled scene" : "Your last scene"}</b>
-                            <small>{cloudId ? "Saved to the cloud" : "Only on this device, not saved to the cloud yet"}</small>
+                            <small>
+                                {shapes > 0 && `${shapes} ${shapes === 1 ? "shape" : "shapes"} · `}
+                                {cloudId ? "Saved to the cloud" : "Only on this device, not saved to the cloud yet"}
+                            </small>
                             <span className="go">
                                 Open it
                                 <ArrowRight size={16} weight="bold" />

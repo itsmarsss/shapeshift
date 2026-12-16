@@ -16,7 +16,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 
 // The Model lab's runs build their own throwaway scenes: no saving, no rooms,
 // nothing counted as a visit.
-if (!location.pathname.startsWith("/lab")) {
+if (location.pathname.replace(/\/$/, "") !== "/lab/run") {
     startAutosave();
     openPendingRemix();
     trackOpen();
