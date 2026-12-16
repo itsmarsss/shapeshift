@@ -16,10 +16,10 @@ export type ModelChoice = {
 type ModelDef = ModelChoice & ({ provider: "workers-ai"; model: string } | { provider: "anthropic" });
 
 export const MODELS: Record<ModelId, ModelDef> = {
-    fast: { id: "fast", label: "Fast", detail: "GLM 4.7 Flash. Quick, and builds as well as the others.", cost: 1, provider: "workers-ai", model: "@cf/zai-org/glm-4.7-flash#nothink" },
-    careful: { id: "careful", label: "Careful", detail: "GLM 4.7 Flash, thinking before it builds. Slower.", cost: 2, provider: "workers-ai", model: "@cf/zai-org/glm-4.7-flash" },
-    "gpt-oss": { id: "gpt-oss", label: "GPT-OSS 120B", detail: "OpenAI's open model. Slow, and often stops early.", cost: 3, provider: "workers-ai", model: "@cf/openai/gpt-oss-120b#low" },
-    claude: { id: "claude", label: "Claude", detail: "Anthropic's Claude. The most detailed builds.", cost: 1, provider: "anthropic" },
+    fast: { id: "fast", label: "Fast", detail: "Answers in a few seconds.", cost: 1, provider: "workers-ai", model: "@cf/zai-org/glm-4.7-flash#nothink" },
+    careful: { id: "careful", label: "Careful", detail: "Thinks first. Slower, but better at bigger builds.", cost: 2, provider: "workers-ai", model: "@cf/zai-org/glm-4.7-flash" },
+    "gpt-oss": { id: "gpt-oss", label: "GPT-OSS 120B", detail: "Slow, and often stops early.", cost: 3, provider: "workers-ai", model: "@cf/openai/gpt-oss-120b#low" },
+    claude: { id: "claude", label: "Claude", detail: "Makes the most detailed builds.", cost: 1, provider: "anthropic" },
 };
 
 // What a choice shows people.
