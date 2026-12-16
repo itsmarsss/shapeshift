@@ -108,7 +108,7 @@ function Story({ progress, approach: coming, still }: { progress: MutableRefObje
             CABIN.objects
                 .slice()
                 .sort((a, b) => a.position[1] - b.position[1])
-                .map((o) => ({ o, geometry: clayGeometry(o), material: clayMaterial(o), from: lift(o) })),
+                .map((o) => ({ o, geometry: clayGeometry(o), material: clayMaterial(o), from: lift(o), to: new THREE.Vector3(...o.position) })),
         [],
     );
     const fit = useFit();
@@ -144,12 +144,12 @@ function Story({ progress, approach: coming, still }: { progress: MutableRefObje
         const paint = phase(p, 0.52, 0.66);
         const print = phase(p, 0.72, 0.98);
 
-        parts.forEach(({ o, from }, i) => {
+        parts.forEach(({ o, from, to }, i) => {
             const mesh = meshes.current[i];
             if (!mesh) return;
             const order = i / parts.length;
             const t = phase(build, order * 0.55, order * 0.55 + 0.45);
-            mesh.position.lerpVectors(from, new THREE.Vector3(...o.position), t);
+            mesh.position.lerpVectors(from, to, t);
             mesh.rotation.set(...o.rotation);
             mesh.scale.set(o.scale[0], o.scale[1], o.scale[2]).multiplyScalar(appear);
             mesh.visible = appear > 0;

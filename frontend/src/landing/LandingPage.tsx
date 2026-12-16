@@ -42,8 +42,8 @@ const Hero = styled.section`
 `;
 
 const HeroInner = styled.div`
-    // The first screen, less a strip at the bottom where the story peeks in,
-    // but no taller than the content needs on a tall screen.
+    // The first screen, less a strip at the bottom that hints there's more
+    // below, but no taller than the content needs on a tall screen.
     min-height: min(calc(100svh - 60px - 140px), 660px);
     width: min(1120px, 100%);
     margin: 0 auto;
@@ -60,8 +60,6 @@ const HeroInner = styled.div`
         padding: 36px 16px 48px;
     }
 `;
-
-
 
 const Copy = styled.div`
     ${entering}
