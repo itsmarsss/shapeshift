@@ -9,6 +9,9 @@ type Palette = {
     accent: string;
     accentHover: string;
     accentText: string;
+    // The accent behind white text (filled buttons, avatars). Dark mode's
+    // accent is too light for small white text, so this one is deeper.
+    accentFill: string;
     axisX: string;
     axisY: string;
     axisZ: string;
@@ -24,6 +27,7 @@ export const PALETTE: Record<ThemeName, Palette> = {
         accent: "#5b80ff",
         accentHover: "#7c99ff",
         accentText: "#ffffff",
+        accentFill: "#4268f2",
         axisX: "#ff5d5d",
         axisY: "#4cc38a",
         axisZ: "#4f8fff",
@@ -36,6 +40,7 @@ export const PALETTE: Record<ThemeName, Palette> = {
         accent: "#3d63f0",
         accentHover: "#5577f5",
         accentText: "#ffffff",
+        accentFill: "#3d63f0",
         axisX: "#e5484d",
         axisY: "#2b9a66",
         axisZ: "#2f6fe8",
