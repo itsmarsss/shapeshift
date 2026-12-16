@@ -271,4 +271,18 @@ describe("Workers AI errors", () => {
         expect(aiError(new Error("5035: Model @cf/x is not available on the Workers Free plan")).message).toContain("paid Workers plan");
         expect(aiError(new Error("boom")).message).toContain("busy");
     });
+
+    it("doesn't offer a retry that can't work", async () => {
+        const { aiError } = await import("./workersAi");
+        const daily = aiError(new Error("4006: you have used up your daily free allocation of 10,000 neurons"));
+        expect(daily.code).toBe("not_configured");
+        expect(daily.message).toBe("The free assistant has used up today's capacity. It's back after midnight UTC.");
+        expect(aiError(new Error("5035: Model @cf/x is not available on the Workers Free plan")).code).toBe("not_configured");
+        expect(aiError(new Error("AI binding not found")).code).toBe("not_configured");
+        expect(aiError(new Error("5007: No such model @cf/x/y or task")).code).toBe("not_configured");
+        expect(aiError(new TypeError("Cannot read properties of undefined (reading 'run')")).code).toBe("not_configured");
+        // A genuinely busy model is still worth another try.
+        expect(aiError(new Error("3040: Capacity temporarily exceeded, please try again.")).code).toBe("overloaded");
+        expect(aiError(new Error("boom")).code).toBe("overloaded");
+    });
 });

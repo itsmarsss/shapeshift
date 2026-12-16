@@ -17,6 +17,7 @@ import { IconButton, Panel, PanelHeader, PanelTitle, TextButton } from "./ui";
 import { Composer, type ComposerHandle } from "./assistant/Composer";
 import { TurnView } from "./assistant/TurnView";
 import { useSelectionWords } from "./assistant/selection";
+import { STARTER_PROMPT } from "./firstStepsStore";
 
 const Root = styled(Panel)<{ $running?: boolean }>`
     top: calc(var(--topbar) + var(--gap));
@@ -197,8 +198,8 @@ function useSuggestions(): string[] {
     if (selection && selection.count > 1) return ["Make these gold", "Line these up in a row", "Make them all the same size"];
     if (selection) return ["Make it shiny gold", "Make it twice as tall", "Put a small red ball on top"];
     if (count === 0) {
-        // The get-started card already offers the snowman, so these are different ideas.
-        return ["Make a wooden table with four chairs", "Create a small rocket on a launch pad", "Build a little red race car"];
+        // The snowman comes first: with the panel open, the start card hides its own snowman tile.
+        return [STARTER_PROMPT, "Make a wooden table with four chairs", "Build a little red race car"];
     }
     return ["Line up five spheres in rainbow colors", "Add a ground plane under everything", "Describe what's in the scene"];
 }
