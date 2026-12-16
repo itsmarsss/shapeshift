@@ -19,20 +19,10 @@ import { groupNames, SHAPE_LABELS } from "../scene/commands";
 import { duplicateSelection, groupSelection, removeSelection, selectedGroup, selectionTargets, ungroupSelection } from "../scene/selection";
 import { ENVIRONMENTS, type Command, type Environment, type Light, type Material, type SceneDoc, type SceneObject, type Vec3 } from "@shapeshift/shared/scene/schema";
 import { toggleInspector, useInspectorVisible } from "../ui/inspector";
-import { useDock } from "../ui/dock";
-import { useUI } from "../ui/store";
 import { loadCsg } from "../scene/csg";
 import { UNIT_SCALE, useSettings } from "../settings/store";
 import { ColorPicker } from "./ColorPicker";
 import { Button, FieldLabel, IconButton, Panel, PanelHeader, PanelTitle, Segment, Segmented, Select, TextButton } from "./ui";
-
-// Popping the panel out (or into a top or bottom row) with nothing selected
-// would hide it, since a floating panel only shows what's selected. Keep the
-// scene view open instead, so pop out never looks like close.
-const inColumn = (s: ReturnType<typeof useDock.getState>) => s.columns.left.some((x) => x.tabs.includes("inspector")) || s.columns.right.some((x) => x.tabs.includes("inspector"));
-useDock.subscribe((state, prev) => {
-    if (inColumn(prev) && !inColumn(state) && !useScene.getState().selectedIds.length && useUI.getState().showInspector) useUI.setState({ sceneOpen: true });
-});
 
 const Root = styled(Panel)`
     top: calc(var(--topbar) + var(--gap));
@@ -260,7 +250,7 @@ function VectorField({
     );
 }
 
-// One word per kind of light, the same words the toolbar uses.
+// One word per kind of light, the same as the names new lights get.
 const LIGHT_KIND: Record<Light["type"], string> = { point: "Bulb", spot: "Spotlight", directional: "Sun" };
 
 const kindOf = (o: SceneObject) => (o.geometry.type === "mesh" ? "Model" : SHAPE_LABELS[o.geometry.type]);
@@ -625,7 +615,7 @@ function SelectionSection({ objects, groups }: { objects: SceneObject[]; groups:
 const Tiles = styled.div`
     display: grid;
     grid-template-columns: repeat(6, 1fr);
-    gap: 4px;
+    gap: 2px;
     margin-top: 8px;
 `;
 
@@ -640,7 +630,8 @@ const Tile = styled.button<{ $swatch: string }>`
     border-radius: var(--radius);
     background: transparent;
     color: var(--text-muted);
-    font-size: 11px;
+    // Small enough that "Plastic" and "Chrome" fit six to a row.
+    font-size: 10px;
     white-space: nowrap;
 
     span {

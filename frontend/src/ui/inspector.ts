@@ -43,3 +43,10 @@ export function toggleInspector() {
 useScene.subscribe((state, prev) => {
     if (prev.selectedIds.length > 0 && state.selectedIds.length === 0 && useUI.getState().sceneOpen) useUI.setState({ sceneOpen: false });
 });
+
+// Popping the panel out (or into a top or bottom row) with nothing selected
+// would hide it, since a floating panel only shows what's selected. Keep the
+// scene view open instead, so pop out never looks like close.
+useDock.subscribe((state, prev) => {
+    if (inColumn(prev) && !inColumn(state) && !useScene.getState().selectedIds.length && useUI.getState().showInspector) useUI.setState({ sceneOpen: true });
+});
