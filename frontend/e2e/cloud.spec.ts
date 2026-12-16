@@ -90,7 +90,7 @@ test('shows signed-in people their scenes before the editor', async ({ page }) =
 
   await page.goto('/')
   await page.getByTitle(email).click()
-  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
   // Signed out, the front page is the landing page.
   await expect(page.getByRole('heading', { level: 1 })).toContainText('3D')
   // Followed by address rather than clicked: the 3D hero keeps CI's software

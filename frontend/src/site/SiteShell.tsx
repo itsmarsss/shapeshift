@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { initials } from "../ui/format";
 import { useDismiss } from "../ui/hooks";
-import styled from "styled-components";
+import styled, { createGlobalStyle } from "styled-components";
 import { AnimatePresence } from "motion/react";
-import { PencilSimple, SignOut, Sparkle } from "@phosphor-icons/react";
+import { CreditCard, SignOut } from "@phosphor-icons/react";
 import { Avatar, GlobalStyle, Menu } from "../components/ui";
 import { useResolvedTheme } from "../settings/theme";
 import { seemsSignedIn, useAccount } from "../account/store";
@@ -14,13 +14,42 @@ const SignInDialog = lazy(() => import("../account/SignInDialog"));
 
 export type SitePage = "landing" | "home" | "explore" | "pricing" | "admin" | "notfound";
 
+// The editor turns off page scrolling; site pages turn it back on, so the
+// browser keeps the place on Back and find-in-page scrolls as usual.
+const PageScroll = createGlobalStyle`
+    html,
+    body,
+    #root {
+        height: auto;
+    }
+    body {
+        overflow: visible;
+    }
+`;
+
 const Page = styled.div`
-    // The editor turns off page scrolling, so pages scroll inside themselves.
-    height: 100%;
-    overflow-y: auto;
+    min-height: 100vh;
     background: var(--bg);
     color: var(--text);
     font-size: 14px;
+`;
+
+// Hidden until a keyboard reaches it: jumps past the navigation.
+const SkipLink = styled.a`
+    position: absolute;
+    left: 12px;
+    top: -60px;
+    z-index: 20;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    text-decoration: none;
+
+    &:focus {
+        top: calc(12px + env(safe-area-inset-top, 0px));
+    }
 `;
 
 const Nav = styled.header`
@@ -106,14 +135,21 @@ const Links = styled.nav`
             font-size: 13px;
         }
     }
+    // On the narrowest phones, a link that can wait gives way so the Create
+    // button keeps its word.
+    @media (max-width: 420px) {
+        a[data-optional] {
+            display: none;
+        }
+    }
 `;
 
+// The one main action. Phones get a shorter word, never just an icon.
 const Editor = styled.a`
     height: 36px;
     padding: 0 14px;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
     border-radius: 10px;
     background: var(--accent);
     color: var(--accent-text);
@@ -124,13 +160,17 @@ const Editor = styled.a`
     &:hover {
         background: var(--accent-hover);
     }
+    .short {
+        display: none;
+    }
     @media (max-width: 640px) {
-        width: 36px;
-        padding: 0;
-        justify-content: center;
+        padding: 0 12px;
 
-        span {
+        .long {
             display: none;
+        }
+        .short {
+            display: inline;
         }
     }
 `;
@@ -183,7 +223,7 @@ const Footer = styled.footer<{ $wide?: boolean }>`
     flex-wrap: wrap;
     gap: 8px 20px;
     border-top: 1px solid var(--border);
-    color: var(--text-faint);
+    color: var(--text-muted);
     font-size: 12px;
 
     a {
@@ -210,23 +250,23 @@ function AccountMenu() {
     const pro = user.plan === "pro";
     return (
         <Account ref={ref}>
-            <Face as="button" title={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            <Face as="button" title={label} aria-expanded={open} aria-controls="account-menu" onClick={() => setOpen((v) => !v)}>
                 {initials(label)}
             </Face>
             <AnimatePresence>
                 {open && (
-                    <SiteMenu {...drop} role="menu">
+                    <SiteMenu {...drop} id="account-menu" aria-label="Account">
                         <header>
                             <b>{user.name || "Signed in"}</b>
                             <small>
                                 {user.email} · {PLANS[user.plan].name}
                             </small>
                         </header>
-                        <a role="menuitem" href="/pricing">
-                            <Sparkle size={16} />
+                        <a href="/pricing">
+                            <CreditCard size={16} />
                             {pro ? "Your plan" : "Upgrade to Pro"}
                         </a>
-                        <button role="menuitem" onClick={() => void useAccount.getState().signOut().then(() => location.replace("/"))}>
+                        <button onClick={() => void useAccount.getState().signOut().then(() => location.replace("/"))}>
                             <SignOut size={16} />
                             Sign out
                         </button>
@@ -256,11 +296,13 @@ export function SiteShell({ page, wide, children }: { page: SitePage; wide?: boo
 
     const current = (p: SitePage) => (p === page ? ("page" as const) : undefined);
     return (
-        <Page data-scroller>
+        <Page>
             <GlobalStyle />
+            <PageScroll />
+            <SkipLink href="#main">Skip to content</SkipLink>
             <Nav>
                 <NavInner $wide={wide}>
-                    <Brand href="/" aria-label="ShapeShift">
+                    <Brand href="/" aria-label="ShapeShift home">
                         <img src="/icon.svg" alt="" />
                         <span>ShapeShift</span>
                     </Brand>
@@ -273,23 +315,24 @@ export function SiteShell({ page, wide, children }: { page: SitePage; wide?: boo
                         <a href="/explore" aria-current={current("explore")}>
                             Explore
                         </a>
-                        <a href="/pricing" aria-current={current("pricing")}>
+                        <a href="/pricing" aria-current={current("pricing")} data-optional={signedIn || undefined}>
                             Pricing
                         </a>
                     </Links>
                     {user ? <AccountMenu /> : loaded && <SignIn onClick={() => useAccount.getState().setShowSignIn(true)}>Sign in</SignIn>}
-                    <Editor href="/edit" title="Open the editor">
-                        <PencilSimple size={16} weight="bold" />
-                        <span>{signedIn ? "Open editor" : "Start creating"}</span>
+                    <Editor href="/edit">
+                        <span className="long">{signedIn ? "Open editor" : "Start creating"}</span>
+                        <span className="short">Create</span>
                     </Editor>
                 </NavInner>
             </Nav>
-            {children}
+            <main id="main" tabIndex={-1} style={{ outline: "none" }}>
+                {children}
+            </main>
             <Footer $wide={wide}>
-                <span>ShapeShift · Build in 3D with your hands, your voice, or a few words.</span>
+                <span>Hand tracking runs in your browser. Camera video never leaves your device.</span>
                 <a href="/explore">Explore</a>
                 <a href="/pricing">Pricing</a>
-                <a href="/edit">Editor</a>
             </Footer>
             <AnimatePresence>
                 {showSignIn && (

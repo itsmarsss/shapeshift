@@ -22,7 +22,7 @@ export function go(s: string, id: string | null = null) {
     else url.searchParams.delete("id");
     history.pushState(null, "", url.pathname + url.search);
     useRoute.setState({ s, id });
-    document.querySelector("[data-scroller]")?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
 }
 
 export const linkTo = (s: string, id?: string | null) => `/admin?s=${s}${id ? `&id=${encodeURIComponent(id)}` : ""}`;
