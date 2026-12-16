@@ -1,10 +1,14 @@
 import { useMemo, useState } from "react";
 import styled from "styled-components";
-import { DownloadSimple } from "@phosphor-icons/react";
+import { ArrowLeft, Check, DownloadSimple, Printer, WarningCircle, X } from "@phosphor-icons/react";
 import { Dialog } from "../account/Dialog";
 import { useScene } from "../scene/store";
 import { exportSTL, printableBounds } from "../scene/io";
-import { Button, FieldLabel, Input, Segment, Segmented } from "./ui";
+import { printCheck, type PrintProblem } from "../scene/printCheck";
+import { dropToFloor } from "../scene/selection";
+import { frameSelection } from "../viewport/frame";
+import { COMPACT } from "../ui/compact";
+import { Button, FieldLabel, IconButton, Input, Segment, Segmented } from "./ui";
 
 const Section = styled.div`
     display: flex;
@@ -61,6 +65,111 @@ const Note = styled.p`
     line-height: 1.4;
 `;
 
+const Problems = styled.ul`
+    list-style: none;
+    margin: 0 0 14px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+
+    li {
+        display: flex;
+        gap: 10px;
+        padding: 10px 12px;
+    }
+    li + li {
+        border-top: 1px solid var(--border);
+    }
+    svg.mark {
+        flex: none;
+        margin-top: 1px;
+        color: var(--warning);
+    }
+    b {
+        display: block;
+        font-weight: 600;
+    }
+    p {
+        margin: 2px 0 8px;
+        color: var(--text-muted);
+        font-size: 12px;
+        line-height: 1.4;
+    }
+`;
+
+const Ready = styled.p`
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 14px;
+    color: var(--text-muted);
+
+    svg {
+        color: var(--success);
+    }
+`;
+
+const Steps = styled.ol`
+    margin: 0 0 14px;
+    padding-left: 20px;
+    line-height: 1.5;
+
+    li + li {
+        margin-top: 6px;
+    }
+    span {
+        color: var(--text-muted);
+    }
+`;
+
+const Muted = styled.p`
+    margin: 0 0 16px;
+    color: var(--text-muted);
+    line-height: 1.5;
+`;
+
+const Actions = styled.div`
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+
+    button {
+        height: 40px;
+    }
+`;
+
+// The dialog tucked away while someone looks at a part in the scene.
+const Tucked = styled.div`
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--gap, 12px) * 2 + env(safe-area-inset-bottom, 0px));
+    translate: -50% 0;
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 4px 4px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    white-space: nowrap;
+
+    span {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding-right: 8px;
+        font-weight: 600;
+    }
+
+    // Phones keep the selection bar at the bottom, so this goes up top.
+    @media ${COMPACT} {
+        bottom: auto;
+        top: calc(var(--topbar, 48px) + var(--gap, 12px));
+    }
+`;
+
 const PRESETS = [
     { label: "Small", size: 50 },
     { label: "Medium", size: 100 },
@@ -71,11 +180,17 @@ const mm = (n: number) => `${Math.round(n)}`;
 
 export function PrintDialog({ onClose }: { onClose: () => void }) {
     const doc = useScene((s) => s.doc);
-    const selectedIds = useScene((s) => s.selectedIds);
-    const selectedObjects = selectedIds.filter((id) => doc.objects.some((o) => o.id === id));
+    // What was selected when it opened. "Show me" changes the selection, and
+    // that mustn't change what gets printed.
+    const [picked] = useState(() => {
+        const s = useScene.getState();
+        return s.selectedIds.filter((id) => s.doc.objects.some((o) => o.id === id));
+    });
+    const selectedObjects = picked.filter((id) => doc.objects.some((o) => o.id === id));
     const [onlySelected, setOnlySelected] = useState(selectedObjects.length > 0);
     const [size, setSize] = useState(100);
     const [busy, setBusy] = useState(false);
+    const [step, setStep] = useState<"setup" | "tucked" | "done">("setup");
 
     const ids = onlySelected ? selectedObjects : [];
     const key = ids.join();
@@ -87,27 +202,82 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
     const scale = size / longest;
     const flat = objects.some((o) => o.geometry.type === "plane");
     const valid = objects.length > 0 && size >= 1 && size <= 2000;
+    const problems = useMemo(() => (valid ? printCheck(doc, objects, size) : []), [doc, objects, size, valid]);
 
     async function download() {
         setBusy(true);
         try {
             await exportSTL(doc, { size, ids });
-            onClose();
+            setStep("done");
         } finally {
             setBusy(false);
         }
     }
 
+    function show(problem: PrintProblem) {
+        useScene.getState().selectMany(problem.ids);
+        setStep("tucked");
+        frameSelection();
+    }
+
+    if (step === "tucked")
+        return (
+            <Tucked role="region" aria-label="Print check">
+                <span>
+                    <Printer size={16} />
+                    Print check
+                </span>
+                <Button $variant="primary" $size="sm" onClick={() => setStep("setup")}>
+                    <ArrowLeft size={14} />
+                    Back to print
+                </Button>
+                <IconButton title="Close" $size={24} onClick={onClose}>
+                    <X size={14} />
+                </IconButton>
+            </Tucked>
+        );
+
+    if (step === "done")
+        return (
+            <Dialog title="Export for 3D printing" width={420} onClose={onClose}>
+                <Muted>Your file scene.stl is in your downloads.</Muted>
+                <FieldLabel>What next?</FieldLabel>
+                <Steps>
+                    <li>
+                        Open the file in a slicer app.
+                        <br />
+                        <span>Bambu Studio, PrusaSlicer and Cura are free.</span>
+                    </li>
+                    <li>
+                        Slice it.
+                        <br />
+                        <span>The slicer turns your model into steps for the printer.</span>
+                    </li>
+                    <li>Send it to your printer and print.</li>
+                </Steps>
+                <Muted>No printer? Try your library or makerspace.</Muted>
+                <Actions>
+                    <Button onClick={() => setStep("setup")}>
+                        <ArrowLeft size={16} />
+                        Back
+                    </Button>
+                    <Button $variant="primary" onClick={onClose}>
+                        Done
+                    </Button>
+                </Actions>
+            </Dialog>
+        );
+
     return (
         <Dialog title="Export for 3D printing" width={420} onClose={onClose}>
-            {selectedObjects.length > 0 && (
+            {picked.length > 0 && (
                 <Section>
                     <FieldLabel>What to print</FieldLabel>
                     <Wide role="group" aria-label="What to print">
                         <Segment type="button" $active={!onlySelected} aria-pressed={!onlySelected} onClick={() => setOnlySelected(false)}>
                             Whole scene
                         </Segment>
-                        <Segment type="button" $active={onlySelected} aria-pressed={onlySelected} onClick={() => setOnlySelected(true)}>
+                        <Segment type="button" $active={onlySelected} aria-pressed={onlySelected} disabled={!selectedObjects.length} onClick={() => setOnlySelected(true)}>
                             Selected ({selectedObjects.length})
                         </Segment>
                     </Wide>
@@ -144,6 +314,36 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
                 </Summary>
             ) : (
                 <Summary>Add a shape to the scene first.</Summary>
+            )}
+            {problems.length > 0 ? (
+                <Problems aria-label="Print check">
+                    {problems.map((p) => (
+                        <li key={p.kind}>
+                            <WarningCircle className="mark" size={16} weight="bold" />
+                            <div>
+                                <b>{p.title}</b>
+                                <p>{p.detail}</p>
+                                <Row>
+                                    <Button $variant="outline" $size="sm" onClick={() => show(p)}>
+                                        Show me
+                                    </Button>
+                                    {p.drop && (
+                                        <Button $variant="outline" $size="sm" onClick={() => dropToFloor(p.drop!)}>
+                                            Drop to floor
+                                        </Button>
+                                    )}
+                                </Row>
+                            </div>
+                        </li>
+                    ))}
+                </Problems>
+            ) : (
+                valid && (
+                    <Ready>
+                        <Check size={16} weight="bold" />
+                        Ready to print
+                    </Ready>
+                )
             )}
             {flat && <Warning>Flat planes have no thickness, so they won't print. Use a thin box instead.</Warning>}
             <Button $variant="primary" disabled={!valid || busy} onClick={download}>

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { DEFAULT_GEOMETRY, freeSpot, groupMembers, groupNames, restingAt, restingPose } from "./commands";
 import type { Axis, Command, Primitive, Vec3 } from "@shapeshift/shared/scene/schema";
-import { hullPoints } from "./geometry";
+import { boundsIn, hullPoints } from "./geometry";
 import { useScene } from "./store";
 import { useTools, workplaneQuaternion } from "../viewport/tools";
 import { cameraControls, showIfOffscreen } from "../viewport/frame";
@@ -93,6 +93,20 @@ export function dropSelection() {
     if (!targets.length) return;
     const wp = useTools.getState().workplane;
     useScene.getState().run({ type: "drop", targets, ...(wp ? { origin: wp.origin, normal: wp.normal } : {}) }, { select: false });
+}
+
+// Lowers each piece straight down until its lowest point rests on the floor,
+// as Drop does with no workplane, but each piece moves as one even when its
+// parts aren't grouped. One undo step for all of them.
+export function dropToFloor(pieces: string[][]) {
+    const s = useScene.getState();
+    const commands = pieces.flatMap((ids): Command[] => {
+        const objects = s.doc.objects.filter((o) => ids.includes(o.id));
+        const low = boundsIn(objects).min.y;
+        if (!objects.length || !Number.isFinite(low) || Math.abs(low) < 1e-9) return [];
+        return objects.map((o) => ({ type: "transform", target: o.id, position: [0, -low, 0], relative: true }));
+    });
+    if (commands.length) s.run(commands, { select: false });
 }
 
 export function alignSelection(axis: Axis, to: "min" | "center" | "max") {

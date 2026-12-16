@@ -12,7 +12,8 @@ import type { SceneDoc, SceneObject, Vec3 } from "@shapeshift/shared/scene/schem
 import { worldBounds } from "../assistant/assistant";
 
 export type IssueKind = "floating" | "gap" | "sunken" | "overlap" | "missing";
-export type Issue = { kind: IssueKind; ids: string[]; message: string };
+// below: for floating parts, the id of what they float over (none: the ground).
+export type Issue = { kind: IssueKind; ids: string[]; message: string; below?: string };
 
 // Parts this close to meeting count as meeting another part (or the ground):
 // closer than a couple of centimeters doesn't show.
@@ -134,6 +135,7 @@ export function checkScene(doc: SceneDoc, options: { only?: Iterable<string> } =
         issues.push({
             kind: "floating",
             ids,
+            ...(below ? { below: below.o.id } : {}),
             message: `${whole} floats ${round(drop)} m above ${below ? below.o.name : "the ground"}, touching nothing that holds it up. Lower it by ${round(drop)} m or attach it, unless it's meant to float.`,
         });
     }
