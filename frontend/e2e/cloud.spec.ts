@@ -59,7 +59,8 @@ test('joins the waitlist once', async ({ page }) => {
 
 test('shows a friendly message for links that no longer exist', async ({ page }) => {
   await page.goto('/s/AAAAAAAAAA')
-  await expect(page.getByText("This link isn't shared anymore.")).toBeVisible()
+  await expect(page.getByText("We couldn't find this scene.")).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Browse Explore' })).toHaveAttribute('href', '/explore')
 })
 
 test('shows signed-in people their scenes before the editor', async ({ page }) => {

@@ -1,5 +1,6 @@
 import { SceneDoc } from "@shapeshift/shared/scene/schema";
 import { useScene } from "../scene/store";
+import { frameScene } from "../viewport/frame";
 import { track } from "../telemetry";
 
 export const REMIX_KEY = "shapeshift-remix";
@@ -11,12 +12,22 @@ export function openPendingRemix() {
         const raw = localStorage.getItem(REMIX_KEY);
         if (!raw) return;
         localStorage.removeItem(REMIX_KEY);
-        const doc = SceneDoc.safeParse(JSON.parse(raw));
+        const stored: unknown = JSON.parse(raw);
+        // { title, doc }, or just the doc from before titles were kept.
+        const wrapped = typeof stored === "object" && stored !== null && "doc" in stored;
+        const doc = SceneDoc.safeParse(wrapped ? (stored as { doc: unknown }).doc : stored);
         if (!doc.success) return;
+        const title = wrapped ? String((stored as { title?: unknown }).title ?? "") : "";
+        const before = useScene.getState().doc;
+        const replaced = before.objects.length > 0 || before.lights.length > 0;
         // A remix is a new scene, so it mustn't autosave over a linked cloud scene.
         localStorage.removeItem("shapeshift-cloud-scene");
         useScene.getState().replaceDoc(doc.data);
+        // Waits for the camera if the view hasn't loaded yet.
+        frameScene();
         track("remix_opened");
+        // Someone's own work was there: say where it went, with a way back.
+        if (replaced) void import("./RemixNotice").then(({ showRemixNotice }) => showRemixNotice(title));
     } catch {
         // Nothing to open.
     }

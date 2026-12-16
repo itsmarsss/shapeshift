@@ -22,7 +22,7 @@ export async function handlePublic(request: Request, env: Env): Promise<Response
     if (!match) return null;
     if (request.method !== "GET") return fail(405, "Method not allowed.");
     const scene = await findPublic(env, match[1]);
-    if (!scene) return fail(404, "This link isn't shared anymore.", "not_found");
+    if (!scene) return fail(404, "We couldn't find this scene. It may have been unshared, or the link has a typo.", "not_found");
 
     if (match[2]) {
         const file = await env.SCENES.get(thumbKey(scene.ownerId, scene.id));
