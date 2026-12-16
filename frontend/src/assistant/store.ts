@@ -38,20 +38,34 @@ export type Turn = {
     // `quota` is set when the monthly allowance ran out, to offer a way to get more.
     error?: { message: string; retryable: boolean; quota?: boolean };
     note?: string;
+    // Stopped partway through a big job; "Keep going" picks it up.
+    paused?: boolean;
     writing: string | null;
     entry?: HistoryEntry;
     startedAt: number;
     finishedAt?: number;
 };
 
+// How many things a turn changed in the scene.
+export const countChanges = (turn: Turn) =>
+    turn.items.reduce((n, item) => n + (item.kind === "activity" ? item.activities.filter((a) => a.changed).length : 0), 0);
+
+// Models offered by the server that aren't shown to people: they're for the
+// Model lab, and stop early too often for beginners.
+export const HIDDEN_MODELS: readonly string[] = ["gpt-oss"];
+
 type AssistantState = {
     turns: Turn[];
     running: boolean;
     info: AgentInfo | null;
+    // True for a few moments after New chat, while it can still be undone.
+    cleared: boolean;
     send: (prompt: string, attachments?: Attachment[]) => void;
     retry: () => void;
     stop: () => void;
     reset: () => void;
+    undoReset: () => void;
+    forgetReset: () => void;
     undoTurn: (id: string) => void;
     redoTurn: (id: string) => void;
     loadInfo: () => void;
@@ -68,9 +82,12 @@ let context: TurnContext | null = lastSaved?.status === "error" ? newTurnContext
 // Sends the model picked in Settings with each step; the server checks it.
 const pickedModel: Transport = (request, handlers, signal) => {
     const model = useSettings.getState().assistantModel;
-    return httpTransport({ ...request, ...((MODEL_IDS as readonly string[]).includes(model) ? { model: model as ModelId } : {}) }, handlers, signal);
+    const usable = (MODEL_IDS as readonly string[]).includes(model) && !HIDDEN_MODELS.includes(model);
+    return httpTransport({ ...request, ...(usable ? { model: model as ModelId } : {}) }, handlers, signal);
 };
 let transport: Transport = pickedModel;
+// The chat as it was before New chat, until it's undone or forgotten.
+let beforeReset: { conversation: WireMessage[]; context: TurnContext | null; turns: Turn[] } | null = null;
 
 export function setTransportForTests(t: Transport) {
     transport = t;
@@ -146,14 +163,14 @@ export const useAssistant = create<AssistantState>()((set, get) => {
             });
             const note =
                 stop === "max_steps"
-                    ? "Stopped after the step limit. Send another message to keep going."
+                    ? "That was a big job, so I paused partway."
                     : stop === "max_tokens"
-                      ? "The reply was cut off. Try asking for less at once."
+                      ? "My reply got cut off. Try asking for less at once."
                       : stop === "refusal"
-                        ? "The model declined this request."
+                        ? "I can't help with that one. Try describing it another way."
                         : undefined;
             flushPaced(turnId);
-            patchTurn(turnId, () => ({ status: "done", note, error: undefined }));
+            patchTurn(turnId, () => ({ status: "done", note, paused: stop === "max_steps" || undefined, error: undefined }));
         } catch (err) {
             const error = err instanceof AgentError ? err : new AgentError("internal", "Something went wrong.");
             if (error.code === "aborted") patchTurn(turnId, () => ({ status: "stopped", error: undefined }));
@@ -187,9 +204,11 @@ export const useAssistant = create<AssistantState>()((set, get) => {
         turns: saved?.turns ?? [],
         running: false,
         info: null,
+        cleared: false,
 
         send: (raw, attachments = []) => {
             track("assistant_prompt");
+            get().forgetReset();
             // The assistant may combine shapes; have the cutting library ready.
             void loadCsg();
             const prompt = raw.trim() || (attachments.length ? "Build this." : "");
@@ -228,10 +247,27 @@ export const useAssistant = create<AssistantState>()((set, get) => {
 
         reset: () => {
             controller?.abort();
+            const local = get().turns.filter((t) => !t.remote);
+            // Kept for a moment so New chat can be undone.
+            beforeReset = local.length ? { conversation, context, turns: local } : null;
             conversation = [];
             context = null;
-            set({ turns: [], running: false });
+            set({ turns: [], running: false, cleared: !!beforeReset });
             saveChat({ conversation, turns: [] });
+        },
+
+        undoReset: () => {
+            if (!beforeReset || get().running) return;
+            ({ conversation, context } = beforeReset);
+            const turns = beforeReset.turns;
+            beforeReset = null;
+            set((s) => ({ turns: [...turns, ...s.turns].sort((a, b) => a.startedAt - b.startedAt), cleared: false }));
+            saveChat({ conversation, turns });
+        },
+
+        forgetReset: () => {
+            beforeReset = null;
+            if (get().cleared) set({ cleared: false });
         },
 
         undoTurn: (id) => {

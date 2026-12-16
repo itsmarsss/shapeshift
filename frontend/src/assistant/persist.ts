@@ -32,6 +32,7 @@ const SavedTurn = z.object({
     status: z.enum(["running", "done", "error", "stopped"]),
     error: z.object({ message: z.string(), retryable: z.boolean(), quota: z.boolean().optional() }).optional(),
     note: z.string().optional(),
+    paused: z.boolean().optional(),
     startedAt: z.number(),
     finishedAt: z.number().optional(),
 });

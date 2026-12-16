@@ -2,9 +2,9 @@ import styled, { css } from "styled-components";
 import { shimmer, spin } from "../../ui/keyframes";
 import { Avatar, Button } from "../ui";
 import { initials } from "../../ui/format";
-import { ArrowClockwise, ArrowCounterClockwise, CircleNotch, WarningCircle } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowCounterClockwise, CircleNotch, Info, WarningCircle } from "@phosphor-icons/react";
 import { useScene } from "../../scene/store";
-import { useAssistant, type Turn } from "../../assistant/store";
+import { countChanges, useAssistant, type Turn } from "../../assistant/store";
 import { useAccount } from "../../account/store";
 import { ActivityList } from "./ActivityList";
 import { Thinking } from "./Thinking";
@@ -107,11 +107,11 @@ function QuotaAction() {
     const pro = useAccount((s) => s.user?.plan === "pro");
     if (pro) return null;
     return signedIn ? (
-        <Action as="a" href="/pricing">
+        <MainAction as="a" href="/pricing">
             See plans
-        </Action>
+        </MainAction>
     ) : (
-        <Action onClick={() => useAccount.getState().setShowSignIn(true)}>Sign in</Action>
+        <MainAction onClick={() => useAccount.getState().setShowSignIn(true)}>Sign in</MainAction>
     );
 }
 
@@ -125,6 +125,11 @@ const Note = styled.div<{ $tone?: "error" }>`
     line-height: 1.45;
     color: var(--text-muted);
     background: var(--surface-raised);
+
+    svg {
+        flex-shrink: 0;
+        margin-top: 1px;
+    }
     ${(p) =>
         p.$tone === "error" &&
         css`
@@ -133,11 +138,12 @@ const Note = styled.div<{ $tone?: "error" }>`
             border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
             svg {
                 color: var(--danger);
-                flex-shrink: 0;
-                margin-top: 1px;
             }
         `}
 `;
+
+// Turns that ended before the page loaded don't call out their errors again.
+const PAGE_OPENED = Date.now();
 
 const Meta = styled.div`
     display: flex;
@@ -151,13 +157,13 @@ const Meta = styled.div`
 
 const Action = styled(Button).attrs({ $size: "sm", $variant: "outline" })`
     text-decoration: none;
+    flex-shrink: 0;
 `;
 
-function seconds(turn: Turn) {
-    if (!turn.finishedAt) return "";
-    const s = (turn.finishedAt - turn.startedAt) / 1000;
-    return s < 10 ? `${s.toFixed(1)}s` : `${Math.round(s)}s`;
-}
+const MainAction = styled(Button).attrs({ $size: "sm", $variant: "primary" })`
+    text-decoration: none;
+    flex-shrink: 0;
+`;
 
 function TurnHistoryButton({ turn }: { turn: Turn }) {
     // Subscribe to the history ends so the button tracks undo and redo from anywhere.
@@ -183,8 +189,11 @@ function TurnHistoryButton({ turn }: { turn: Turn }) {
 
 export function TurnView({ turn, last }: { turn: Turn; last: boolean }) {
     const retry = useAssistant((s) => s.retry);
+    const send = useAssistant((s) => s.send);
     const running = useAssistant((s) => s.running);
-    const changes = turn.items.reduce((n, item) => n + (item.kind === "activity" ? item.activities.filter((a) => a.changed).length : 0), 0);
+    const changes = countChanges(turn);
+    const mine = last && !turn.remote;
+    const quota = turn.error?.quota;
 
     return (
         <Root>
@@ -221,30 +230,40 @@ export function TurnView({ turn, last }: { turn: Turn; last: boolean }) {
                     )
                 )}
                 {turn.status === "running" && (
-                    <Status role="status">
+                    // The panel announces when a turn starts and ends, so this
+                    // ticking line isn't read out as it changes.
+                    <Status>
                         <CircleNotch size={13} weight="bold" />
                         <span>{turn.writing ? `${turn.writing}…` : "Thinking…"}</span>
                     </Status>
                 )}
-                {turn.status === "done" && turn.note && <Note>{turn.note}</Note>}
+                {turn.status === "done" && turn.note && (
+                    <Note>
+                        <div style={{ flex: 1 }}>{turn.note}</div>
+                        {mine && turn.paused && (
+                            <Action onClick={() => send("Keep going.")} disabled={running}>
+                                Keep going
+                            </Action>
+                        )}
+                    </Note>
+                )}
                 {turn.status === "stopped" && <Note>Stopped. Anything already changed is still in the scene.</Note>}
                 {turn.status === "error" && turn.error && (
-                    <Note $tone="error" role="alert">
-                        <WarningCircle size={14} weight="fill" />
+                    // Running out of prompts isn't a failure, so it's a calm note.
+                    <Note $tone={quota ? undefined : "error"} role={!quota && last && (turn.finishedAt ?? 0) > PAGE_OPENED ? "alert" : undefined}>
+                        {quota ? <Info size={14} /> : <WarningCircle size={14} weight="fill" />}
                         <div style={{ flex: 1 }}>{turn.error.message}</div>
-                        {last && !turn.remote && turn.error.quota && <QuotaAction />}
-                        {last && !turn.remote && turn.error.retryable && (
+                        {mine && quota && <QuotaAction />}
+                        {mine && turn.error.retryable && (
                             <Action onClick={retry} disabled={running}>
                                 Retry
                             </Action>
                         )}
                     </Note>
                 )}
-                {turn.status !== "running" && (changes > 0 || turn.finishedAt) && (
+                {turn.status !== "running" && changes > 0 && (
                     <Meta>
-                        {changes > 0 && <span>{changes === 1 ? "1 change" : `${changes} changes`}</span>}
-                        {changes > 0 && <span>·</span>}
-                        <span>{seconds(turn)}</span>
+                        <span>{changes === 1 ? "1 change" : `${changes} changes`}</span>
                         <span style={{ flex: 1 }} />
                         {!turn.remote && <TurnHistoryButton turn={turn} />}
                     </Meta>
