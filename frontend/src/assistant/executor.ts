@@ -70,6 +70,20 @@ function commandColor(cmd: Command): string | undefined {
     return undefined;
 }
 
+// In a scene made for printing, a shape over a metre (10 units) across is
+// almost surely sized in millimetres by mistake: 50 meant 50 mm, which is 0.5.
+// Turned away with the fix, so it never lands as a giant.
+const PRINT_MAX_UNITS = 10;
+const NOT_LENGTHS = new Set(["sides", "points"]);
+
+export function printSizeError(cmd: Command, forPrint: boolean | undefined): string | null {
+    if (!forPrint || cmd.type !== "add" || !cmd.geometry) return null;
+    const lengths = Object.entries(cmd.geometry).flatMap(([key, v]) => (typeof v === "number" && !NOT_LENGTHS.has(key) ? [v] : []));
+    const largest = Math.max(0, ...lengths);
+    if (largest <= PRINT_MAX_UNITS) return null;
+    return `That shape would print ${Math.round(largest * 100)} mm across. This scene is for 3D printing, where one unit is 100 mm: for ${largest} mm, send ${largest / 100}`;
+}
+
 type Outcome = { activity: Omit<Activity, "id">; result: unknown; isError: boolean; images?: string[] };
 
 function runCommand(original: Command, ctx: TurnContext): Outcome {
@@ -81,6 +95,9 @@ function runCommand(original: Command, ctx: TurnContext): Outcome {
         const error = `The scene already has ${MAX_OBJECTS} objects, the most it can hold`;
         return { activity: { label, ok: false, error }, result: { ok: false, error }, isError: true };
     }
+
+    const tooBig = printSizeError(cmd, state.doc.forPrint);
+    if (tooBig) return { activity: { label, ok: false, error: tooBig }, result: { ok: false, error: tooBig }, isError: true };
 
     // Leave the selection alone while building; the turn selects what it made at the end.
     const [result] = state.run(cmd, { coalesce: ctx.coalesce, select: false });
@@ -99,7 +116,7 @@ function runCommand(original: Command, ctx: TurnContext): Outcome {
           : [];
     const objects = touched.flatMap((id) => {
         const o = doc.objects.find((x) => x.id === id);
-        if (o) return [describeObject(o, selectedId)];
+        if (o) return [describeObject(o, selectedId, doc.forPrint)];
         const l = doc.lights.find((x) => x.id === id);
         return l ? [describeLight(l, selectedId)] : [];
     });

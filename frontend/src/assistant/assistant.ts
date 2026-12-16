@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { findLight, findObject, groupMembers, groupNames } from "../scene/commands";
 import { localBounds } from "../scene/geometry";
+import { PRINT_MM_PER_UNIT } from "../scene/io";
 import type { Command, Geometry, Light, SceneDoc, SceneObject, Vec3 } from "@shapeshift/shared/scene/schema";
 
 const round = (v: number) => {
@@ -84,7 +85,16 @@ export function worldBounds(o: SceneObject): { min: Vec3; max: Vec3 } {
     return { min: box.min.toArray(), max: box.max.toArray() };
 }
 
-export function describeObject(o: SceneObject, selectedId: string | null = null): string {
+// A length in scene units as it prints, in millimetres.
+const mm = (v: number) => Math.round(v * PRINT_MM_PER_UNIT * 10) / 10;
+
+// What the model reads first about a scene made for printing: the numbers it
+// sends are still scene units, at 100 mm each.
+export const PRINT_NOTE =
+    "This scene is made for 3D printing, so here one unit prints as 100 mm, not a metre: 0.5 is 50 mm and 0.03 is 3 mm. Each object also says the size it prints at in mm. Give sizes and positions in units: a 50 mm keychain is 0.5 wide, a 3 mm thick base is 0.03 tall.";
+
+// With forPrint, also the size it prints at, in millimetres.
+export function describeObject(o: SceneObject, selectedId: string | null = null, forPrint = false): string {
     const b = worldBounds(o);
     const m = o.material;
     return [
@@ -108,6 +118,7 @@ export function describeObject(o: SceneObject, selectedId: string | null = null)
             .filter(Boolean)
             .join(" "),
         `bounds ${fmt(b.min)} to ${fmt(b.max)}`,
+        forPrint ? `prints ${[0, 1, 2].map((i) => mm(b.max[i] - b.min[i])).join("x")} mm` : null,
         o.id === selectedId ? "(selected)" : null,
     ]
         .filter(Boolean)
@@ -143,11 +154,12 @@ export function describeScene(doc: SceneDoc, selectedId: string | null, selected
             .map((t) => `"${names.get(t.target) ?? t.target}" ${t.property} keys at ${t.keys.map((k) => `${round(k.time)}s`).join(", ")}`);
         lights.push(`Animation (${round(doc.animation.duration)}s, ${doc.animation.loop ? "loops" : "plays once"}): ${tracks.join("; ")}.`);
     }
-    if (!doc.objects.length) return ["The scene has no objects.", ...lights].join("\n");
+    const print = doc.forPrint ? [PRINT_NOTE] : [];
+    if (!doc.objects.length) return [...print, "The scene has no objects.", ...lights].join("\n");
     const listed = doc.objects.slice(0, SCENE_OBJECT_LIMIT);
     const selected = doc.objects.find((o) => o.id === selectedId);
     if (selected && !listed.includes(selected)) listed.push(selected);
-    const lines = listed.map((o) => describeObject(o, selectedId));
+    const lines = [...print, ...listed.map((o) => describeObject(o, selectedId, doc.forPrint))];
     if (doc.objects.length > listed.length) lines.push(`…and ${doc.objects.length - listed.length} more objects. Use inspect to read them.`);
     for (const group of groupNames(doc)) {
         const members = groupMembers(doc, group);
