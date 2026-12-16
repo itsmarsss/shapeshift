@@ -68,7 +68,7 @@ function Cursor({ group }: { group: (g: THREE.Group | null) => void }) {
     );
 }
 
-function Playground({ status }: { status: MutableRefObject<DemoStatus> }) {
+function Playground({ status, still }: { status: MutableRefObject<DemoStatus>; still: boolean }) {
     const camera = useThree((s) => s.camera);
     const meshes = useRef<(THREE.Mesh | null)[]>([]);
     const cursors = useRef<Record<Handedness, THREE.Group | null>>({ Left: null, Right: null });
@@ -184,7 +184,8 @@ function Playground({ status }: { status: MutableRefObject<DemoStatus> }) {
             const held = hold.current?.index === i;
             // Let go, a shape drops back down to the floor.
             if (!held) m.position.y += (rest - m.position.y) * Math.min(1, dt * 6);
-            m.rotation.y += dt * (held ? 1.6 : 0.25);
+            // Resting shapes turn slowly, unless the visitor asked for less motion.
+            m.rotation.y += dt * (held ? 1.6 : still ? 0 : 0.25);
             const material = m.material as THREE.MeshStandardMaterial;
             material.emissiveIntensity += ((held ? 0.35 : hovered === i ? 0.22 : 0) - material.emissiveIntensity) * Math.min(1, dt * 12);
             const s = held ? 1.08 : 1;
@@ -225,11 +226,11 @@ function Playground({ status }: { status: MutableRefObject<DemoStatus> }) {
     );
 }
 
-export default function HandDemoScene({ status }: { status: MutableRefObject<DemoStatus> }) {
+export default function HandDemoScene({ status, still = false }: { status: MutableRefObject<DemoStatus>; still?: boolean }) {
     return (
         <Canvas shadows dpr={[1, 2]} camera={{ position: [3, 4, 7.5], fov: 40 }} gl={{ alpha: true, antialias: true }}>
             <Studio />
-            <Playground status={status} />
+            <Playground status={status} still={still} />
         </Canvas>
     );
 }
