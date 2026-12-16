@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import styled from "styled-components";
-import { Check, Sparkle } from "@phosphor-icons/react";
+import { Check } from "@phosphor-icons/react";
 import { PLANS, PRO_PRICES, type BillingInterval } from "@shapeshift/shared/billing/plans";
 import { Segment, Segmented } from "../components/ui";
 import { SiteShell } from "../site/SiteShell";
@@ -13,7 +13,7 @@ const Hero = styled.div`
     padding: 0 20px 64px;
 `;
 
-const Head = styled.header`
+const Head = styled.section`
     max-width: 640px;
     margin: 0 auto 28px;
     padding-top: 48px;
@@ -110,13 +110,35 @@ const Small = styled.p`
     text-align: center;
 `;
 
+// The visitor's allowance, on the same column as the cards.
+const Usage = styled(Small)`
+    max-width: 760px;
+    margin: 20px auto 0;
+    font-size: 13px;
+
+    button {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--accent);
+        font-weight: 600;
+    }
+    button:hover {
+        text-decoration: underline;
+    }
+`;
+
+// Same width as the cards, one answer per row with a line between.
 const Faq = styled.dl`
-    max-width: 640px;
+    max-width: 760px;
     margin: 40px auto 0;
 
+    div {
+        padding: 16px 0;
+        border-top: 1px solid var(--border);
+    }
     dt {
         font-weight: 600;
-        margin-top: 16px;
     }
     dd {
         margin: 4px 0 0;
@@ -130,16 +152,15 @@ const FREE_FEATURES = [
     "Templates, animation and video recording",
     "Export for 3D printing, GLB and images",
     "Live rooms to build together",
-    `${PLANS.free.prompts} assistant prompts a month`,
+    `${PLANS.free.prompts} assistant prompts a month with a free account (${PLANS.guest.prompts} without)`,
     `${PLANS.free.cloudScenes} scenes saved to the cloud`,
 ];
 
 const PRO_FEATURES = [
     "Everything in Free",
     `${PLANS.pro.prompts} assistant prompts a month`,
-    "Our most capable assistant for harder builds",
+    "A stronger assistant model for bigger builds",
     `${PLANS.pro.cloudScenes} scenes saved to the cloud`,
-    "Helps keep ShapeShift free for everyone else",
 ];
 
 export default function PricingPage() {
@@ -217,13 +238,13 @@ export default function PricingPage() {
         <SiteShell page="pricing">
             <Hero>
                 <Head>
-                    <h1>Make more with Pro</h1>
+                    <h1>Free to build. Pro when you want more help.</h1>
                     <p>Everything that runs on your device is free, always. Pro adds more assistant help and room for more scenes in the cloud.</p>
                     <Segmented>
-                        <Segment $active={period === "month"} onClick={() => setPeriod("month")}>
+                        <Segment $active={period === "month"} aria-pressed={period === "month"} onClick={() => setPeriod("month")}>
                             Monthly
                         </Segment>
-                        <Segment $active={period === "year"} onClick={() => setPeriod("year")}>
+                        <Segment $active={period === "year"} aria-pressed={period === "year"} onClick={() => setPeriod("year")}>
                             Yearly · {PRO_PRICES.year.note}
                         </Segment>
                     </Segmented>
@@ -256,9 +277,7 @@ export default function PricingPage() {
                         {user && !pro ? <Cta disabled>Your plan</Cta> : <Cta onClick={() => location.assign("/edit")}>Start creating</Cta>}
                     </Card>
                     <Card $featured aria-label="Pro plan" style={{ "--i": 2 } as CSSProperties}>
-                        <h2>
-                            <Sparkle size={18} weight="fill" color="var(--accent)" /> Pro
-                        </h2>
+                        <h2>Pro</h2>
                         <Price>
                             ${price.amount} <small>/ {period}</small>
                         </Price>
@@ -274,23 +293,38 @@ export default function PricingPage() {
                         {error && <Small role="alert">{error}</Small>}
                         {pro && usage?.status === "canceling" && renews && <Small>Pro ends on {renews}. You can turn it back on from Manage billing.</Small>}
                         {pro && usage?.status === "past_due" && <Small>Your last payment didn't go through. Update your card in Manage billing.</Small>}
-                        {!pro && <Small>Cancel anytime. Payments are handled by Stripe.</Small>}
+                        {!pro && <Small>Cancel anytime. Payments are handled by Stripe. Pro also helps keep ShapeShift free for everyone.</Small>}
                     </Card>
                 </Cards>
 
-                {usage && (
-                    <Small style={{ marginTop: 20 }}>
-                        {user ? "This month you've" : "As a visitor, this month you've"} used {usage.prompts.used} of {usage.prompts.limit} assistant prompts.
-                    </Small>
-                )}
+                {usage &&
+                    (usage.plan !== "guest" ? (
+                        <Usage>
+                            This month you've used {usage.prompts.used} of {usage.prompts.limit} assistant prompts.
+                        </Usage>
+                    ) : (
+                        <Usage>
+                            As a visitor you get {usage.prompts.limit} prompts a month, and you've used {usage.prompts.used}.{" "}
+                            <button type="button" onClick={() => useAccount.getState().setShowSignIn(true)}>
+                                Sign in free
+                            </button>{" "}
+                            to get {PLANS.free.prompts}.
+                        </Usage>
+                    ))}
 
                 <Faq>
-                    <dt>What counts as a prompt?</dt>
-                    <dd>Each message you send the assistant. However many steps it takes to build what you asked for, it's one prompt.</dd>
-                    <dt>What happens to my scenes if I cancel?</dt>
-                    <dd>Nothing is deleted. You keep everything you saved; you just can't add more cloud scenes past the free limit.</dd>
-                    <dt>Do I need Pro to use hand control or export?</dt>
-                    <dd>No. Everything that runs on your device, including hands, voice, templates and every export, is free.</dd>
+                    <div>
+                        <dt>What counts as a prompt?</dt>
+                        <dd>Each message you send the assistant. However many steps it takes to build what you asked for, it's one prompt.</dd>
+                    </div>
+                    <div>
+                        <dt>What happens to my scenes if I cancel?</dt>
+                        <dd>Nothing is deleted. You keep everything you saved; you just can't add more cloud scenes past the free limit.</dd>
+                    </div>
+                    <div>
+                        <dt>Do I need Pro to use hand control or export?</dt>
+                        <dd>No. Everything that runs on your device, including hands, voice, templates and every export, is free.</dd>
+                    </div>
                 </Faq>
             </Hero>
         </SiteShell>
