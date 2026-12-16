@@ -481,7 +481,7 @@ function Section({ id }: { id: SectionId }) {
                         <Choice
                             k="quality"
                             options={[
-                                { value: "performance", label: "Fast" },
+                                { value: "performance", label: "Smooth" },
                                 { value: "balanced", label: "Balanced" },
                                 { value: "sharp", label: "Sharp" },
                             ]}
