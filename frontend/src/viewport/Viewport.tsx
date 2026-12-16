@@ -14,6 +14,8 @@ import { cutGeometries } from "../scene/holes";
 import { useCsg } from "../scene/csg";
 import { ToolFloor, WorkplaneGrid } from "./Workplane";
 import { Ruler } from "./Ruler";
+import { ToolHint } from "./ToolHint";
+import { settleScale } from "./bakeScale";
 import { SizeHandles } from "./SizeHandles";
 import { snapOnWorkplane, useTools, workplaneQuaternion } from "./tools";
 import { SceneLight } from "./SceneLight";
@@ -144,7 +146,28 @@ function SceneItems({ objects, lights, selectedIds, selectedId, hoveredId, peerC
     // A tool like the workplane or ruler takes the press instead of a drag.
     const canDrag = useCallback(() => useTools.getState().tool === "select", []);
     const surface = useCallback(() => workplaneQuaternion(useTools.getState().workplane), []);
-    const { onPointerDown, onHover } = useObjectDrag({ positions, pick, busy, canDrag, surface });
+    const { onPointerDown, onHover: dragHover } = useObjectDrag({ positions, pick, busy, canDrag, surface });
+    // The shape under the mouse gets a light outline, so it's clear which one
+    // a click will pick. Not mid-drag, and not while a tool takes the clicks.
+    const [pointerHover, setPointerHover] = useState<string | null>(null);
+    const onHover = useCallback(
+        (over: boolean, id?: string) => {
+            const tools = useTools.getState();
+            if (tools.tool !== "select") return;
+            dragHover(over);
+            if (id === undefined) return;
+            if (!over) setPointerHover((h) => (h === id ? null : h));
+            else if (!busy.current && !tools.handleBusy) setPointerHover(id);
+        },
+        [dragHover, busy],
+    );
+    const hovered = hoveredId ?? (mode === "object" ? pointerHover : null);
+    // A crosshair while the workplane or ruler tool waits for a click.
+    const gl = useThree((s) => s.gl);
+    const tool = useTools((s) => s.tool);
+    useEffect(() => {
+        gl.domElement.style.cursor = tool === "select" ? "" : "crosshair";
+    }, [gl, tool]);
     // In object mode a press selects (and may drag); clicks only select in the other modes.
     const click = mode === "object" ? noop : pick;
     const clickLight = mode === "object" ? noop : (id: string) => select(id);
@@ -173,7 +196,7 @@ function SceneItems({ objects, lights, selectedIds, selectedId, hoveredId, peerC
                     key={o.id}
                     object={o}
                     selected={selectedIds.includes(o.id)}
-                    hovered={o.id === hoveredId}
+                    hovered={o.id === hovered}
                     peerColor={peerColors.get(o.id)}
                     showSelection={mode === "object"}
                     onSelect={click}
@@ -296,7 +319,8 @@ export function Viewport() {
         if (e.object.userData.look === "floor" || !e.face) tools.setWorkplane(null);
         else {
             const normal = e.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(e.object.matrixWorld)).normalize();
-            tools.setWorkplane({ origin: point, normal: normal.toArray() as Vec3 });
+            const size = new THREE.Box3().setFromObject(e.object).getSize(new THREE.Vector3());
+            tools.setWorkplane({ origin: point, normal: normal.toArray() as Vec3, size: Math.max(size.x, size.y, size.z) });
         }
         tools.setTool("select");
     }
@@ -306,10 +330,13 @@ export function Viewport() {
         object.position.copy(snapOnWorkplane(object.position, snap.translate, workplane));
     }
 
-    // The built-in key light only shows until the scene has lights of its own.
+    // The built-in key light is full strength until the scene has lights of
+    // its own, then stays on softly, so a new lamp adds to the look instead
+    // of replacing it. Only the full one casts shadows.
     const studio = lights.length === 0;
 
     return (
+        <>
         <Canvas
             // Draw only when something changes. Hand control polls the
             // tracker every frame, so it needs the loop running.
@@ -329,21 +356,19 @@ export function Viewport() {
             style={{ position: "absolute", inset: 0 }}
         >
             <fog attach="fog" args={[colors.background, 25, 90]} />
-            <hemisphereLight args={["#ffffff", colors.ground, studio ? 0.7 : 0.35]} />
-            {studio && (
-                <directionalLight
-                    position={[-5, 10, 3]}
-                    intensity={1.8}
-                    castShadow={shadows}
-                    shadow-mapSize={[2048, 2048]}
-                    shadow-camera-left={-12}
-                    shadow-camera-right={12}
-                    shadow-camera-top={12}
-                    shadow-camera-bottom={-12}
-                    shadow-bias={-0.0005}
-                    shadow-normalBias={0.02}
-                />
-            )}
+            <hemisphereLight args={["#ffffff", colors.ground, studio ? 0.7 : 0.5]} />
+            <directionalLight
+                position={[-5, 10, 3]}
+                intensity={studio ? 1.8 : 0.7}
+                castShadow={shadows && studio}
+                shadow-mapSize={[2048, 2048]}
+                shadow-camera-left={-12}
+                shadow-camera-right={12}
+                shadow-camera-top={12}
+                shadow-camera-bottom={-12}
+                shadow-bias={-0.0005}
+                shadow-normalBias={0.02}
+            />
             <CameraControls
                 makeDefault
                 azimuthRotateSpeed={settings.orbitSpeed}
@@ -393,7 +418,8 @@ export function Viewport() {
 
             {mode === "object" && transformMode && selectedObjects.length > 1 && <MultiTransform objects={selectedObjects} gizmoBusy={gizmoBusy} />}
 
-            {mode === "object" && tool === "select" && selectedObjects.length > 0 && <SizeHandles objects={selectedObjects} gizmoBusy={gizmoBusy} />}
+            {/* Precise swaps the handles for its own arrows, so only one set shows at a time. */}
+            {mode === "object" && tool === "select" && !transformMode && selectedObjects.length > 0 && <SizeHandles objects={selectedObjects} gizmoBusy={gizmoBusy} />}
 
             {/* Lights have no size handles, so they always get the move arrows. */}
             {mode === "object" && (transformMode || selectedLight) && selectedObjects.length <= 1 && selectedId && selectedMesh && (
@@ -408,6 +434,8 @@ export function Viewport() {
                         gizmoBusy.current = true;
                     }}
                     onMouseUp={() => {
+                        // A stretch lands in the shape's own sizes, as with the size handles.
+                        if (transformMode === "scale" && selectedObject) settleScale(selectedObject.id, `gizmo:${selectedId}`);
                         endCoalesce();
                         setTimeout(() => {
                             gizmoBusy.current = false;
@@ -432,6 +460,8 @@ export function Viewport() {
                 />
             )}
         </Canvas>
+        <ToolHint />
+        </>
     );
 }
 

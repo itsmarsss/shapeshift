@@ -3,7 +3,9 @@ import * as THREE from "three";
 import type { Vec3 } from "@shapeshift/shared/scene/schema";
 
 export type Tool = "select" | "workplane" | "ruler";
-export type Workplane = { origin: Vec3; normal: Vec3 };
+// `size` is about how big the picked face's shape is, so its grid can be a
+// patch that size instead of a wall across the whole view.
+export type Workplane = { origin: Vec3; normal: Vec3; size?: number };
 
 type ToolState = {
     tool: Tool;

@@ -20,7 +20,7 @@ type Props = {
     // Pressing starts a drag; see useObjectDrag.
     onPress?: (id: string, event: ThreeEvent<PointerEvent>) => void;
     onDoubleClick?: (id: string, event: ThreeEvent<MouseEvent>) => void;
-    onHover?: (over: boolean) => void;
+    onHover?: (over: boolean, id: string) => void;
     meshRef?: (mesh: THREE.Mesh | null) => void;
     // Replaces the object's own shape, such as a solid with its holes cut out.
     cut?: THREE.BufferGeometry;
@@ -81,8 +81,8 @@ export const SceneMesh = memo(function SceneMesh({ object, selected, hovered, pe
             onClick={(e: ThreeEvent<MouseEvent>) => onSelect(object.id, e)}
             onDoubleClick={onDoubleClick && ((e: ThreeEvent<MouseEvent>) => onDoubleClick(object.id, e))}
             onPointerDown={onPress && ((e: ThreeEvent<PointerEvent>) => onPress(object.id, e))}
-            onPointerOver={onHover && ((e: ThreeEvent<PointerEvent>) => (e.stopPropagation(), onHover(true)))}
-            onPointerOut={onHover && (() => onHover(false))}
+            onPointerOver={onHover && ((e: ThreeEvent<PointerEvent>) => (e.stopPropagation(), onHover(true, object.id)))}
+            onPointerOut={onHover && (() => onHover(false, object.id))}
         >
             {look === "hole" ? (
                 <meshStandardMaterial color={HOLE_COLOR} roughness={0.8} transparent opacity={0.35} depthWrite={false} />
