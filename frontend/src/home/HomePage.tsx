@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from "react";
 import styled from "styled-components";
-import { ArrowRight, Cube, Plus, Sparkle } from "@phosphor-icons/react";
+import { ArrowRight, Cube, Plus } from "@phosphor-icons/react";
 import { useAccount } from "../account/store";
 import { SceneCard } from "../account/SceneCard";
 import { useScene } from "../scene/store";
@@ -8,7 +8,8 @@ import { TEMPLATES, buildTemplate } from "../scene/templates";
 import { useThumbnails } from "../scene/useThumbnails";
 import { editorLinks } from "./links";
 import { SiteShell } from "../site/SiteShell";
-import { Container, Empty, PrimaryAction, SecondaryAction, SectionHead, TileArt, TileCaption, Tiles, appearing, entering, tile } from "../site/parts";
+import { useCachedThumbnails } from "../site/thumbnails";
+import { Container, Empty, SectionHead, TileArt, TileCaption, Tiles, appearing, entering, tile } from "../site/parts";
 
 const HeroScene = lazy(() => import("../landing/HeroScene"));
 
@@ -20,13 +21,6 @@ const Greeting = styled.section`
     padding: 24px 0 0;
     ${entering}
 
-    .top {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 16px;
-        flex-wrap: wrap;
-    }
     h1 {
         margin: 0;
         font-size: clamp(28px, 4vw, 40px);
@@ -60,10 +54,6 @@ const Ask = styled.form`
     &:focus-within {
         border-color: var(--accent);
         box-shadow: 0 0 0 3px var(--accent-soft);
-    }
-    > svg {
-        color: var(--text-muted);
-        flex-shrink: 0;
     }
     input {
         flex: 1;
@@ -240,33 +230,77 @@ export default function HomePage() {
     }, [loaded, user]);
 
     const hasLocal = local.objects.length > 0 || local.lights.length > 0;
-    // The scene open on this device first, then the templates.
-    const docs = useMemo(() => [hasLocal ? local : null, ...TEMPLATES.map(buildTemplate)], [hasLocal, local]);
-    const [localImage, ...templateImages] = useThumbnails(docs);
+    const localDocs = useMemo(() => [hasLocal ? local : null], [hasLocal, local]);
+    const [localImage] = useThumbnails(localDocs);
+    const templates = useMemo(() => TEMPLATES.map((t) => ({ id: `template-${t.id}`, doc: buildTemplate(t) })), []);
+    const templateImages = useCachedThumbnails(templates);
     const firstName = user?.name?.split(" ")[0];
     const [idea, setIdea] = useState("");
+    // Someone with work to come back to is welcomed back; a new account isn't.
+    const returning = hasLocal || scenes.length > 0;
+    const greeting = `${returning ? "Welcome back" : "Welcome"}${firstName ? `, ${firstName}` : ""}`;
+
+    const templateSection = (
+        <>
+            <SectionHead>
+                <h2>Start from a template</h2>
+            </SectionHead>
+            <Tiles $min={180}>
+                <Starter href={editorLinks.blank} $blank style={{ "--i": 2 } as CSSProperties}>
+                    <TileArt>
+                        <Plus size={34} />
+                    </TileArt>
+                    <TileCaption>
+                        <b>Blank scene</b>
+                        <small>An empty stage</small>
+                    </TileCaption>
+                </Starter>
+                {TEMPLATES.map((t, i) => (
+                    <Starter key={t.id} href={editorLinks.template(t.id)} title={t.blurb} style={{ "--i": i + 3 } as CSSProperties}>
+                        <TileArt aria-busy={!templateImages[i]}>{templateImages[i] ? <img src={templateImages[i]!} alt="" /> : null}</TileArt>
+                        <TileCaption>
+                            <b>{t.name}</b>
+                            <small>{t.blurb}</small>
+                        </TileCaption>
+                    </Starter>
+                ))}
+            </Tiles>
+        </>
+    );
+    const scenesSection = (
+        <>
+            <SectionHead>
+                <h2>Your scenes</h2>
+                {scenes.length > 0 && <span>{scenes.length}</span>}
+            </SectionHead>
+            {scenes.length ? (
+                <Tiles $min={200}>
+                    {scenes.map((s, i) => (
+                        <SceneCard key={s.id} scene={s} index={i} onOpen={() => location.assign(editorLinks.scene(s.id))} />
+                    ))}
+                </Tiles>
+            ) : (
+                <Empty>
+                    <Cube size={32} />
+                    <b>{error && loaded ? "Couldn't load your scenes" : "No saved scenes yet"}</b>
+                    {error && loaded ? error : "Pick a template above or describe something to build. Scenes you save to the cloud show up here."}
+                </Empty>
+            )}
+        </>
+    );
 
     return (
         <SiteShell page="home">
             <Container>
                 <Greeting>
-                    <div className="top">
-                        <div>
-                            <h1>{firstName ? `Welcome back, ${firstName}` : "Welcome back"}</h1>
-                            <p>What are we making today?</p>
-                        </div>
-                        <PrimaryAction href={editorLinks.blank}>
-                            <Plus size={16} weight="bold" />
-                            New scene
-                        </PrimaryAction>
-                    </div>
+                    <h1>{greeting}</h1>
+                    <p>Describe something and the assistant builds it, or start from a template.</p>
                     <Ask
                         onSubmit={(e) => {
                             e.preventDefault();
                             if (idea.trim()) location.assign(editorLinks.ask(idea.trim()));
                         }}
                     >
-                        <Sparkle size={20} weight="fill" />
                         <input value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="Describe something to build…" aria-label="Describe something to build" />
                         <button type="submit" disabled={!idea.trim()}>
                             Build it
@@ -301,47 +335,17 @@ export default function HomePage() {
                     </Continue>
                 )}
 
-                <SectionHead>
-                    <h2>Start from a template</h2>
-                </SectionHead>
-                <Tiles $min={180}>
-                    <Starter href={editorLinks.blank} $blank style={{ "--i": 2 } as CSSProperties}>
-                        <TileArt>
-                            <Plus size={34} />
-                        </TileArt>
-                        <TileCaption>
-                            <b>Blank scene</b>
-                            <small>An empty stage</small>
-                        </TileCaption>
-                    </Starter>
-                    {TEMPLATES.map((t, i) => (
-                        <Starter key={t.id} href={editorLinks.template(t.id)} title={t.blurb} style={{ "--i": i + 3 } as CSSProperties}>
-                            <TileArt>{templateImages[i] ? <img src={templateImages[i]!} alt="" /> : null}</TileArt>
-                            <TileCaption>
-                                <b>{t.name}</b>
-                                <small>{t.blurb}</small>
-                            </TileCaption>
-                        </Starter>
-                    ))}
-                </Tiles>
-
-                <SectionHead>
-                    <h2>Your scenes</h2>
-                    {scenes.length > 0 && <span>{scenes.length}</span>}
-                </SectionHead>
-                {scenes.length ? (
-                    <Tiles $min={200}>
-                        {scenes.map((s, i) => (
-                            <SceneCard key={s.id} scene={s} index={i} onOpen={() => location.assign(editorLinks.scene(s.id))} />
-                        ))}
-                    </Tiles>
+                {/* Saved work first for people who have some; templates first for everyone else. */}
+                {scenes.length > 0 ? (
+                    <>
+                        {scenesSection}
+                        {templateSection}
+                    </>
                 ) : (
-                    <Empty>
-                        <Cube size={32} />
-                        <b>{error && loaded ? "Couldn't load your scenes" : "No saved scenes yet"}</b>
-                        {error && loaded ? error : "Scenes you save to the cloud show up here, on any device you sign in on."}
-                        <SecondaryAction href="/edit">Open the editor</SecondaryAction>
-                    </Empty>
+                    <>
+                        {templateSection}
+                        {scenesSection}
+                    </>
                 )}
             </Container>
         </SiteShell>
