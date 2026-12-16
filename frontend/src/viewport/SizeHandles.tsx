@@ -175,6 +175,10 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
                 : [],
         [objects],
     );
+    // The outlines are made anew as the selection changes, so the old ones' lines go.
+    useEffect(() => () => outline.geometry.dispose(), [outline]);
+    useEffect(() => () => outlineBehind.geometry.dispose(), [outlineBehind]);
+    useEffect(() => () => memberOutlines.forEach((m) => m.helper.geometry.dispose()), [memberOutlines]);
     // A lifted selection keeps a faint footprint on the floor, so it reads as
     // up in the air rather than pushed back.
     const floorBox = useMemo(() => {

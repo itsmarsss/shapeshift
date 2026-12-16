@@ -161,10 +161,10 @@ function SceneItems({ objects, lights, selectedIds, selectedId, hoveredId, peerC
         },
         [dragHover, busy],
     );
-    const hovered = hoveredId ?? (mode === "object" ? pointerHover : null);
     // A crosshair while the workplane or ruler tool waits for a click.
     const gl = useThree((s) => s.gl);
     const tool = useTools((s) => s.tool);
+    const hovered = hoveredId ?? (mode === "object" && tool === "select" ? pointerHover : null);
     useEffect(() => {
         gl.domElement.style.cursor = tool === "select" ? "" : "crosshair";
     }, [gl, tool]);
