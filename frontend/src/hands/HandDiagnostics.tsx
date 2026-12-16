@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { DownloadSimple, Flag, Play } from "@phosphor-icons/react";
 import { IconButton } from "../components/ui";
@@ -43,14 +43,28 @@ const Panel = styled.div`
     .row .grow {
         flex: 1;
     }
+    .problem {
+        margin: 4px 0 0;
+        color: var(--danger);
+    }
 `;
 
 const COLORS: Record<string, string> = { Right: "#4f7bff", Left: "#e5484d" };
+
+// The frames from a saved file (a list, or `{ frames }` as it's saved), or
+// null when it isn't one.
+function readRecording(data: unknown): Recording | null {
+    const frames = Array.isArray(data) ? data : data && typeof data === "object" && "frames" in data ? (data as { frames: unknown }).frames : null;
+    if (!Array.isArray(frames) || !frames.length) return null;
+    const ok = frames.every((f) => f && typeof f === "object" && typeof (f as { time?: unknown }).time === "number" && Array.isArray((f as { hands?: unknown }).hands));
+    return ok ? (frames as Recording) : null;
+}
 
 export function HandDiagnostics() {
     const canvas = useRef<HTMLCanvasElement>(null);
     const stats = useRef<HTMLSpanElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
+    const [problem, setProblem] = useState<string | null>(null);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -164,11 +178,22 @@ export function HandDiagnostics() {
                         const file = e.target.files?.[0];
                         e.target.value = "";
                         if (!file) return;
-                        const data = JSON.parse(await file.text()) as Recording | { frames: Recording };
-                        replay(Array.isArray(data) ? data : data.frames);
+                        setProblem(null);
+                        try {
+                            const frames = readRecording(JSON.parse(await file.text()));
+                            if (!frames) throw new Error("Not a recording");
+                            replay(frames);
+                        } catch {
+                            setProblem("That file isn't a saved hand recording.");
+                        }
                     }}
                 />
             </div>
+            {problem && (
+                <p className="problem" role="alert">
+                    {problem}
+                </p>
+            )}
         </Panel>
     );
 }
