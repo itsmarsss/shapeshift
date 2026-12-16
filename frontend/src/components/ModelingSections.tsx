@@ -47,6 +47,10 @@ const Sub = styled.label<{ $wide?: boolean }>`
     grid-column: ${(p) => (p.$wide ? "1 / -1" : "auto")};
 `;
 
+const Roundness = styled.div`
+    margin-top: 8px;
+`;
+
 export function ShapeSection({ object }: { object: SceneObject }) {
     const run = useScene((s) => s.run);
     const endCoalesce = useScene((s) => s.endCoalesce);
@@ -98,7 +102,7 @@ export function ShapeSection({ object }: { object: SceneObject }) {
                 ))}
             </Fields>
             {g.type === "box" && (
-                <div style={{ marginTop: 8 }}>
+                <Roundness>
                     <Slider
                         wide
                         label="Corner roundness"
@@ -107,7 +111,7 @@ export function ShapeSection({ object }: { object: SceneObject }) {
                         onChange={(v) => run({ type: "geometry", target: object.id, geometry: withBoxRoundness(g, v) }, { coalesce: `shape:${object.id}` })}
                         onCommit={endCoalesce}
                     />
-                </div>
+                </Roundness>
             )}
         </div>
     );
