@@ -302,6 +302,12 @@ export const field = css`
         outline: none;
         border-color: var(--accent);
     }
+    // A soft ring like the assistant's prompt box, easier to see than the
+    // border alone. Text fields always show where typing goes.
+    &:focus-visible,
+    &:not(select):focus {
+        box-shadow: 0 0 0 3px var(--accent-soft);
+    }
 `;
 
 export const Input = styled.input`
