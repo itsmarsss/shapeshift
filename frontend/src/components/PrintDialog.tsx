@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import styled from "styled-components";
 import { ArrowLeft, Check, DownloadSimple, Printer, WarningCircle, X } from "@phosphor-icons/react";
 import { Dialog } from "../account/Dialog";
@@ -142,7 +142,7 @@ const Actions = styled.div`
 const Tucked = styled.div`
     position: fixed;
     left: 50%;
-    bottom: calc(var(--gap, 12px) * 2 + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--gap, 12px) * 2 + var(--bottom-offset, 0px) + env(safe-area-inset-bottom, 0px));
     translate: -50% 0;
     z-index: 900;
     display: flex;
@@ -191,8 +191,14 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
     const [size, setSize] = useState(100);
     const [busy, setBusy] = useState(false);
     const [step, setStep] = useState<"setup" | "tucked" | "done">("setup");
+    // Once tucked away, keyboard focus goes to Back to print rather than the page.
+    const back = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        if (step === "tucked") back.current?.focus();
+    }, [step]);
 
-    const ids = onlySelected ? selectedObjects : [];
+    const only = onlySelected && selectedObjects.length > 0;
+    const ids = only ? selectedObjects : [];
     const key = ids.join();
     const { objects, extent } = useMemo(() => {
         const { objects, box } = printableBounds(doc, key ? key.split(",") : []);
@@ -201,8 +207,10 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
     const longest = extent ? Math.max(extent.x, extent.y, extent.z) || 1 : 1;
     const scale = size / longest;
     const flat = objects.some((o) => o.geometry.type === "plane");
+    const solid = objects.some((o) => o.geometry.type !== "plane");
     const valid = objects.length > 0 && size >= 1 && size <= 2000;
-    const problems = useMemo(() => (valid ? printCheck(doc, objects, size) : []), [doc, objects, size, valid]);
+    const checking = valid && step === "setup";
+    const problems = useMemo(() => (checking ? printCheck(doc, objects, size) : []), [doc, objects, size, checking]);
 
     async function download() {
         setBusy(true);
@@ -227,7 +235,7 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
                     <Printer size={16} />
                     Print check
                 </span>
-                <Button $variant="primary" $size="sm" onClick={() => setStep("setup")}>
+                <Button ref={back} $variant="primary" $size="sm" onClick={() => setStep("setup")}>
                     <ArrowLeft size={14} />
                     Back to print
                 </Button>
@@ -240,7 +248,7 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
     if (step === "done")
         return (
             <Dialog title="Export for 3D printing" width={420} onClose={onClose}>
-                <Muted>Your file scene.stl is in your downloads.</Muted>
+                <Muted>Your STL file is in your downloads.</Muted>
                 <FieldLabel>What next?</FieldLabel>
                 <Steps>
                     <li>
@@ -274,10 +282,10 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
                 <Section>
                     <FieldLabel>What to print</FieldLabel>
                     <Wide role="group" aria-label="What to print">
-                        <Segment type="button" $active={!onlySelected} aria-pressed={!onlySelected} onClick={() => setOnlySelected(false)}>
+                        <Segment type="button" $active={!only} aria-pressed={!only} onClick={() => setOnlySelected(false)}>
                             Whole scene
                         </Segment>
-                        <Segment type="button" $active={onlySelected} aria-pressed={onlySelected} disabled={!selectedObjects.length} onClick={() => setOnlySelected(true)}>
+                        <Segment type="button" $active={only} aria-pressed={only} disabled={!selectedObjects.length} onClick={() => setOnlySelected(true)}>
                             Selected ({selectedObjects.length})
                         </Segment>
                     </Wide>
@@ -338,7 +346,8 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
                     ))}
                 </Problems>
             ) : (
-                valid && (
+                valid &&
+                solid && (
                     <Ready>
                         <Check size={16} weight="bold" />
                         Ready to print

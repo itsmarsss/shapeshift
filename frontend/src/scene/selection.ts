@@ -97,14 +97,19 @@ export function dropSelection() {
 
 // Lowers each piece straight down until its lowest point rests on the floor,
 // as Drop does with no workplane, but each piece moves as one even when its
-// parts aren't grouped. One undo step for all of them.
+// parts aren't grouped. Holes that cut a piece (holes in a group whose solid
+// parts all move) go with it, so the cut stays in place. One undo step for all.
 export function dropToFloor(pieces: string[][]) {
     const s = useScene.getState();
     const commands = pieces.flatMap((ids): Command[] => {
         const objects = s.doc.objects.filter((o) => ids.includes(o.id));
-        const low = boundsIn(objects).min.y;
+        const low = boundsIn(objects.filter((o) => !o.hole)).min.y;
         if (!objects.length || !Number.isFinite(low) || Math.abs(low) < 1e-9) return [];
-        return objects.map((o) => ({ type: "transform", target: o.id, position: [0, -low, 0], relative: true }));
+        const groups = new Set(objects.flatMap((o) => (o.group ? [o.group] : [])));
+        const holes = s.doc.objects.filter(
+            (o) => o.hole && o.group && groups.has(o.group) && !ids.includes(o.id) && groupMembers(s.doc, o.group).every((m) => m.hole || m.geometry.type === "plane" || ids.includes(m.id))
+        );
+        return [...objects, ...holes].map((o) => ({ type: "transform", target: o.id, position: [0, -low, 0], relative: true }));
     });
     if (commands.length) s.run(commands, { select: false });
 }

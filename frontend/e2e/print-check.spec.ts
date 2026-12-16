@@ -51,7 +51,9 @@ test('shows the part, then goes back to the dialog', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Show me' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('input[value="Ball"]')).toBeVisible()
-  await page.getByRole('region', { name: 'Print check' }).getByRole('button', { name: 'Back to print' }).click()
+  const back = page.getByRole('region', { name: 'Print check' }).getByRole('button', { name: 'Back to print' })
+  await expect(back).toBeFocused()
+  await back.click()
   await expect(dialog.getByText('This part floats and will fall')).toBeVisible()
 })
 

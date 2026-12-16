@@ -119,6 +119,26 @@ describe("drop to floor", () => {
         expect(check()).toHaveLength(1);
     });
 
+    it("brings along the holes that cut a dropped piece", () => {
+        build(box("Cup", [0, 2, 0], [1, 1, 1], "Mug"), box("Inside", [0, 2.2, 0], [0.6, 1, 0.6], "Mug"));
+        s().run({ type: "hole", target: id("Inside"), hole: true });
+        const [row] = check();
+        expect(row.kind).toBe("unsupported");
+        dropToFloor(row.drop!);
+        const y = (name: string) => s().doc.objects.find((o) => o.name === name)!.position[1];
+        // The cup's bottom decides how far both go down.
+        expect(y("Cup")).toBeCloseTo(0.5);
+        expect(y("Inside")).toBeCloseTo(0.7);
+    });
+
+    it("leaves a hole alone when it also cuts parts that stay put", () => {
+        build(box("Base", [0, 0.5, 0], [1, 1, 1], "Kit"), box("Top", [3, 2, 0], [1, 1, 1], "Kit"), box("Cut", [0, 1, 0], [0.5, 0.5, 0.5], "Kit"));
+        s().run({ type: "hole", target: id("Cut"), hole: true });
+        dropToFloor([[id("Top")]]);
+        expect(s().doc.objects.find((o) => o.name === "Top")!.position[1]).toBeCloseTo(0.5);
+        expect(s().doc.objects.find((o) => o.name === "Cut")!.position[1]).toBeCloseTo(1);
+    });
+
     it("fixes the floating row it was offered for", () => {
         build(box("Base", [0, 0.5, 0]), box("Ball", [3, 2, 0]));
         dropToFloor(check()[0].drop!);
