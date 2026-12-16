@@ -91,6 +91,8 @@ export function describeObject(o: SceneObject, selectedId: string | null = null)
         `"${o.name}" id=${o.id}`,
         o.group ? `in group "${o.group}"` : null,
         o.hole ? "hole" : null,
+        o.hidden ? "hidden by the user" : null,
+        o.locked ? "locked by the user" : null,
         `${o.geometry.type} ${size(o.geometry)}`,
         `at ${fmt(o.position)}`,
         o.rotation.some((r) => r !== 0) ? `rotation ${fmt(o.rotation)}` : null,
@@ -169,6 +171,8 @@ export function inspectObject(o: SceneObject) {
         scale: o.scale.map(round),
         material: o.material,
         ...(o.hole ? { hole: true } : {}),
+        ...(o.hidden ? { hidden: true } : {}),
+        ...(o.locked ? { locked: true } : {}),
         ...(o.group ? { group: o.group } : {}),
         bounds: { min: b.min.map(round), max: b.max.map(round) },
     };
@@ -226,6 +230,12 @@ export function describeCommand(cmd: Command, doc: SceneDoc): string {
             return `Adjusted ${name}`;
         case "hole":
             return cmd.hole ? `Made ${name} a hole` : `Made ${name} solid`;
+        case "hide":
+        case "lock": {
+            const what = cmd.targets.length === 1 ? (findObject(doc, cmd.targets[0])?.name ?? cmd.targets[0]) : `${cmd.targets.length} items`;
+            const verb = cmd.type === "hide" ? (cmd.hidden ? "Hid" : "Showed") : cmd.locked ? "Locked" : "Unlocked";
+            return `${verb} ${what}`;
+        }
         case "align":
             return `Aligned ${cmd.targets.length} items on ${cmd.axis.toUpperCase()}`;
         case "mirror":

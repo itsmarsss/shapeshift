@@ -2,7 +2,7 @@ import type { QuickCommand } from "./quickCommands";
 import { startEditPoints, stopEditPoints } from "../scene/editPoints";
 import { startLook, stopLook } from "../scene/look";
 import { useScene } from "../scene/store";
-import { duplicateSelection, removeSelection } from "../scene/selection";
+import { duplicateSelection, removeSelection, selectAll } from "../scene/selection";
 import { frameSelection, resetView } from "../viewport/frame";
 import { useUI } from "../ui/store";
 
@@ -39,7 +39,7 @@ export function runQuickCommand(command: QuickCommand): string {
             resetView();
             return "View reset";
         case "selectAll":
-            scene.selectMany(scene.doc.objects.map((o) => o.id));
+            selectAll();
             return "Selected everything";
         case "deselect":
             scene.select(null);

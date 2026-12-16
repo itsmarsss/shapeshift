@@ -66,7 +66,7 @@ function names(parts: Part[]) {
 export function checkScene(doc: SceneDoc, options: { only?: Iterable<string> } = {}): Issue[] {
     const only = options.only ? new Set(options.only) : null;
     const parts: Part[] = doc.objects
-        .filter((o) => !o.hole)
+        .filter((o) => !o.hole && !o.hidden)
         .map((o) => {
             const b = worldBounds(o);
             return { o, min: b.min, max: b.max, build: o.group ?? `#${o.id}` };
