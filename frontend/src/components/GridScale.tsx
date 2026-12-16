@@ -26,11 +26,18 @@ export function GridScale() {
     const units = useSettings((s) => s.units);
     const show = useSettings((s) => s.showGrid);
     const mode = useScene((s) => s.mode);
-    if (!show || mode === "render") return null;
+    const snap = useScene((s) => s.snap);
+    // Snap shows its steps here too, so turning it on visibly does something,
+    // even with the grid hidden.
+    if (mode === "render" || (!show && !snap.enabled)) return null;
+    const parts = [
+        ...(show ? [`Grid ${formatLength(step, units)}`] : []),
+        ...(show && custom ? ["building on a face"] : []),
+        ...(snap.enabled ? [`Snap ${formatLength(snap.translate, units)} / ${Math.round((snap.rotate * 180) / Math.PI)}°`] : []),
+    ];
     return (
         <Note data-grid-scale>
-            Grid {formatLength(step, units)}
-            {custom ? " · on face" : ""}
+            {parts.join(" · ")}
         </Note>
     );
 }
