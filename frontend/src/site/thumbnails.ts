@@ -3,6 +3,9 @@ import type { SceneDoc } from "@shapeshift/shared/scene/schema";
 import { useThumbnails } from "../scene/useThumbnails";
 
 const PREFIX = "shapeshift-thumb-v1:";
+// Ids already stored this visit, so each picture is written once rather than
+// every time another one finishes.
+const stored = new Set<string>();
 
 function read(id: string) {
     try {
@@ -21,9 +24,11 @@ export function useCachedThumbnails(items: readonly { id: string; doc: SceneDoc 
     const drawn = useThumbnails(docs);
     useEffect(() => {
         drawn.forEach((image, i) => {
-            if (!image || cached[i] || !items[i]) return;
+            const id = items[i]?.id;
+            if (!image || cached[i] || !id || stored.has(id)) return;
+            stored.add(id);
             try {
-                sessionStorage.setItem(PREFIX + items[i].id, image);
+                sessionStorage.setItem(PREFIX + id, image);
             } catch {
                 // Storage is full or off; they'll just be drawn again.
             }
