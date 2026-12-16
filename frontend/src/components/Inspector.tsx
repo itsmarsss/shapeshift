@@ -16,7 +16,7 @@ import { startEditPoints, stopEditPoints } from "../scene/editPoints";
 import { transformCommand } from "../scene/autokey";
 import { selectSelected, selectSelectedLight, selectSelectedObjects, useScene } from "../scene/store";
 import { groupNames, SHAPE_LABELS } from "../scene/commands";
-import { duplicateSelection, groupSelection, removeSelection, selectedGroup, selectionTargets, ungroupSelection } from "../scene/selection";
+import { duplicateSelection, groupSelection, removeSelection, selectedGroup, selectionTargets, setHidden, setLocked, ungroupSelection } from "../scene/selection";
 import { ENVIRONMENTS, type Command, type Environment, type Light, type Material, type SceneDoc, type SceneObject, type Vec3 } from "@shapeshift/shared/scene/schema";
 import { toggleInspector, useInspectorVisible } from "../ui/inspector";
 import { loadCsg } from "../scene/csg";
@@ -772,6 +772,22 @@ function ShapeDetails({ selected }: { selected: SceneObject }) {
                     <HoleToggle objects={[selected]} />
                 </NameField>
                 {selected.group && <Muted style={{ marginTop: 6 }}>In group “{selected.group}”.{touchOnly() ? "" : " Alt-click picks one part."}</Muted>}
+                {selected.hidden && (
+                    <Muted style={{ marginTop: 6 }}>
+                        Hidden, so it isn't drawn or exported.{" "}
+                        <TextButton type="button" onClick={() => setHidden([selected.id], false)}>
+                            Show
+                        </TextButton>
+                    </Muted>
+                )}
+                {selected.locked && (
+                    <Muted style={{ marginTop: 6 }}>
+                        Locked, so it can't be moved in the view.{" "}
+                        <TextButton type="button" onClick={() => setLocked([selected.id], false)}>
+                            Unlock
+                        </TextButton>
+                    </Muted>
+                )}
                 {pose && <Muted style={{ marginTop: 6 }}>Animated. Moving it adds a keyframe at {time.toFixed(1)}s.</Muted>}
             </div>
             <ObjectActions

@@ -1,14 +1,19 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from "react";
 import styled from "styled-components";
-import { Lightbulb, Stack } from "@phosphor-icons/react";
+import { Eye, EyeSlash, Lightbulb, LockSimple, LockSimpleOpen, Stack } from "@phosphor-icons/react";
 import { useShallow } from "zustand/react/shallow";
 import type { SceneObject } from "@shapeshift/shared/scene/schema";
 import { useScene } from "../scene/store";
+import { setHidden, setLocked, showAll } from "../scene/selection";
+import { hiddenCount, nextFlag } from "../scene/visibility";
 import { SHAPE_ICONS } from "./shapeIcons";
+import { IconButton, TextButton } from "./ui";
 
 // Everything in the scene, by name, grouped the way it was built. Click to
 // select, shift-click to add or remove one, click a group to select all of it.
-// Up and down move between rows.
+// Up and down move between rows. Each shape row has an eye (hide) and a
+// padlock (lock), shown on hover or focus, and always once they're on. A
+// group's pair sets all of its parts.
 
 const List = styled.ul`
     display: flex;
@@ -33,7 +38,49 @@ const List = styled.ul`
     }
 `;
 
+const Toggle = styled(IconButton)<{ $on: boolean }>`
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    color: ${(p) => (p.$on ? "var(--text)" : "var(--text-muted)")};
+    opacity: ${(p) => (p.$on ? 1 : 0)};
+
+    &:focus-visible {
+        opacity: 1;
+    }
+    @media (hover: none), (pointer: coarse) {
+        width: 44px;
+        height: 44px;
+        opacity: 1;
+    }
+`;
+
+// One line of the list: the row itself, then its eye and padlock.
+const Item = styled.div<{ $selected: boolean; $hidden: boolean }>`
+    display: flex;
+    align-items: center;
+    padding-right: 2px;
+    border-radius: var(--radius);
+    background: ${(p) => (p.$selected ? "var(--accent-soft)" : "transparent")};
+
+    &:hover {
+        background: ${(p) => (p.$selected ? "var(--accent-soft)" : "var(--surface-hover)")};
+    }
+    &:hover ${Toggle}, &:focus-within ${Toggle} {
+        opacity: 1;
+    }
+    /* Hidden things stay listed, dimmed, so they can be shown again. */
+    > button:first-child span {
+        color: ${(p) => (p.$hidden ? "var(--text-faint)" : "inherit")};
+    }
+    > button:first-child svg {
+        opacity: ${(p) => (p.$hidden ? 0.5 : 1)};
+    }
+`;
+
 const Row = styled.button<{ $selected: boolean; $depth: number }>`
+    flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -42,15 +89,12 @@ const Row = styled.button<{ $selected: boolean; $depth: number }>`
     padding: 0 8px 0 ${(p) => 8 + p.$depth * 16}px;
     border: 0;
     border-radius: var(--radius);
-    background: ${(p) => (p.$selected ? "var(--accent-soft)" : "transparent")};
+    background: transparent;
     color: ${(p) => (p.$selected ? "var(--accent)" : "var(--text)")};
     font: inherit;
     text-align: left;
     cursor: pointer;
 
-    &:hover {
-        background: ${(p) => (p.$selected ? "var(--accent-soft)" : "var(--surface-hover)")};
-    }
     svg {
         flex-shrink: 0;
         color: ${(p) => (p.$selected ? "var(--accent)" : "var(--text-muted)")};
@@ -66,7 +110,36 @@ const Row = styled.button<{ $selected: boolean; $depth: number }>`
         color: var(--text-faint);
         font-size: 11px;
     }
+    @media (hover: none), (pointer: coarse) {
+        height: 44px;
+    }
 `;
+
+const HiddenNote = styled.div`
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    color: var(--text-muted);
+    font-size: 12px;
+`;
+
+// The eye and padlock for one object or a whole group.
+function Toggles({ objects, name }: { objects: SceneObject[]; name: string }) {
+    const ids = objects.map((o) => o.id);
+    const hidden = !nextFlag(objects, "hidden");
+    const locked = !nextFlag(objects, "locked");
+    return (
+        <>
+            <Toggle type="button" $on={hidden} title={hidden ? "Show" : "Hide"} aria-label={`${hidden ? "Show" : "Hide"} ${name}`} onClick={() => setHidden(ids, !hidden)}>
+                {hidden ? <EyeSlash size={15} /> : <Eye size={15} />}
+            </Toggle>
+            <Toggle type="button" $on={locked} title={locked ? "Unlock" : "Lock"} aria-label={`${locked ? "Unlock" : "Lock"} ${name}`} onClick={() => setLocked(ids, !locked)}>
+                {locked ? <LockSimple size={15} /> : <LockSimpleOpen size={15} />}
+            </Toggle>
+        </>
+    );
+}
 
 // The last thing selected, so coming back to the list shows it, even when it
 // was just added at the bottom.
@@ -110,6 +183,7 @@ export function ObjectList({ onKeyboardPick }: { onKeyboardPick?: () => void }) 
     }, [empty]);
 
     if (empty) return null;
+    const hidden = hiddenCount(objects);
 
     // In build order: a group shows where its first part was made.
     const rows: ({ kind: "group"; group: string; members: SceneObject[] } | { kind: "object"; object: SceneObject })[] = [];
@@ -132,14 +206,14 @@ export function ObjectList({ onKeyboardPick }: { onKeyboardPick?: () => void }) 
         picked(e);
     };
 
-    // Up and down move between rows, and stay out of the editor's arrow keys
+    // Up and down move between rows (not the eye and padlock), and stay out of the editor's arrow keys
     // (which would move the selection).
     const onKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
         const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
         if (!keys.includes(e.key)) return;
         e.preventDefault();
         e.stopPropagation();
-        const rows = [...(list.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+        const rows = [...(list.current?.querySelectorAll<HTMLButtonElement>("button[data-row]") ?? [])];
         const at = rows.indexOf(document.activeElement as HTMLButtonElement);
         const next = e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : e.key === "ArrowDown" ? Math.min(rows.length - 1, at + 1) : Math.max(0, at - 1);
         rows[next]?.focus();
@@ -150,15 +224,19 @@ export function ObjectList({ onKeyboardPick }: { onKeyboardPick?: () => void }) 
         const on = selectedIds.includes(o.id);
         return (
             <li key={o.id}>
-                <Row type="button" data-id={o.id} aria-pressed={on} $selected={on} $depth={depth} onClick={(e) => pick(o.id, e)}>
-                    <Icon size={15} />
-                    <span>{o.name}</span>
-                </Row>
+                <Item $selected={on} $hidden={!!o.hidden}>
+                    <Row type="button" data-row data-id={o.id} aria-pressed={on} $selected={on} $depth={depth} onClick={(e) => pick(o.id, e)}>
+                        <Icon size={15} />
+                        <span>{o.name}</span>
+                    </Row>
+                    <Toggles objects={[o]} name={o.name} />
+                </Item>
             </li>
         );
     };
 
     return (
+        <>
         <List ref={list} aria-label="Objects" onKeyDown={onKeyDown}>
             {rows.map((row) => {
                 if (row.kind === "object") return objectRow(row.object, 0);
@@ -166,8 +244,10 @@ export function ObjectList({ onKeyboardPick }: { onKeyboardPick?: () => void }) 
                 const whole = members.every((o) => selectedIds.includes(o.id));
                 return [
                     <li key={`group:${group}`}>
+                        <Item $selected={whole} $hidden={members.every((o) => o.hidden)}>
                         <Row
                             type="button"
+                            data-row
                             aria-pressed={whole}
                             $selected={whole}
                             $depth={0}
@@ -181,6 +261,8 @@ export function ObjectList({ onKeyboardPick }: { onKeyboardPick?: () => void }) 
                             <span>{group}</span>
                             <small>{members.length}</small>
                         </Row>
+                        <Toggles objects={members} name={group} />
+                        </Item>
                     </li>,
                     ...members.map((o) => objectRow(o, 1)),
                 ];
@@ -189,14 +271,26 @@ export function ObjectList({ onKeyboardPick }: { onKeyboardPick?: () => void }) 
                 const on = selectedIds.includes(l.id);
                 return (
                     <li key={l.id}>
-                        <Row type="button" data-id={l.id} aria-pressed={on} $selected={on} $depth={0} onClick={(e) => pick(l.id, e)}>
-                            <Lightbulb size={15} />
-                            <span>{l.name}</span>
-                            <small>light</small>
-                        </Row>
+                        <Item $selected={on} $hidden={false}>
+                            <Row type="button" data-row data-id={l.id} aria-pressed={on} $selected={on} $depth={0} onClick={(e) => pick(l.id, e)}>
+                                <Lightbulb size={15} />
+                                <span>{l.name}</span>
+                                <small>light</small>
+                            </Row>
+                        </Item>
                     </li>
                 );
             })}
         </List>
+        {hidden > 0 && (
+            <HiddenNote>
+                <span>{hidden} hidden</span>
+                <span aria-hidden>·</span>
+                <TextButton type="button" $size="sm" onClick={showAll}>
+                    Show all
+                </TextButton>
+            </HiddenNote>
+        )}
+        </>
     );
 }
