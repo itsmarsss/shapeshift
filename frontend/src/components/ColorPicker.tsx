@@ -5,24 +5,28 @@ import { Eyedropper } from "@phosphor-icons/react";
 import { SWATCHES, hexToHsv, hsvToHex, normalizeHex, recentColors, rememberColor, type Hsv } from "../ui/color";
 import { Input } from "./ui";
 
-const Trigger = styled.button`
-    width: 100%;
+// A ring that shows on dark and light surfaces alike, so a near-black or
+// near-white color still has an edge.
+const RING = "inset 0 0 0 1px var(--border-strong)";
+
+const Trigger = styled.button<{ $swatchOnly?: boolean }>`
+    width: ${(p) => (p.$swatchOnly ? "30px" : "100%")};
     height: 30px;
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 0 8px 0 4px;
+    padding: ${(p) => (p.$swatchOnly ? "0 3px" : "0 8px 0 4px")};
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface-raised);
-    color: var(--text);
-    font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--text-muted);
+    font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
 
     span {
         width: 22px;
         height: 22px;
         border-radius: 6px;
-        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+        box-shadow: ${RING};
         flex-shrink: 0;
     }
     &:hover {
@@ -55,7 +59,7 @@ const Swatch = styled.button<{ $color: string; $active: boolean }>`
     border: 0;
     border-radius: 8px;
     background: ${(p) => p.$color};
-    box-shadow: ${(p) => (p.$active ? "0 0 0 2px var(--surface), 0 0 0 4px var(--accent)" : "inset 0 0 0 1px rgba(0, 0, 0, 0.15)")};
+    box-shadow: ${(p) => (p.$active ? "0 0 0 2px var(--surface), 0 0 0 4px var(--accent)" : RING)};
     cursor: pointer;
 
     &:hover {
@@ -148,11 +152,13 @@ type Props = {
     // Called once when the picker closes, to end the undo step.
     onCommit?: () => void;
     label?: string;
+    // Just the swatch, for tight spots; the hex code is still in the picker.
+    swatchOnly?: boolean;
 };
 
 // A swatch that opens a picker: the app's palette, recent colors, a shade
 // square and hue bar for anything else, a hex field, and an eyedropper.
-export function ColorPicker({ value, onChange, onCommit, label = "Color" }: Props) {
+export function ColorPicker({ value, onChange, onCommit, label = "Color", swatchOnly = false }: Props) {
     const [open, setOpen] = useState(false);
     const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(value));
     const [text, setText] = useState(value);
@@ -233,6 +239,8 @@ export function ColorPicker({ value, onChange, onCommit, label = "Color" }: Prop
                 type="button"
                 aria-label={`${label}: ${value}`}
                 aria-expanded={open}
+                title={swatchOnly ? label : undefined}
+                $swatchOnly={swatchOnly}
                 onClick={() => {
                     if (open) return close();
                     setRecent(recentColors());
@@ -240,7 +248,7 @@ export function ColorPicker({ value, onChange, onCommit, label = "Color" }: Prop
                 }}
             >
                 <span style={{ background: value }} />
-                {value}
+                {!swatchOnly && value}
             </Trigger>
             {open &&
                 createPortal(
