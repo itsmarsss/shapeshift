@@ -11,6 +11,8 @@ export type HandStatus = "off" | "starting" | "running" | "error";
 type HandStore = {
     status: HandStatus;
     error: string | null;
+    // The error is about which camera to use, so Settings can fix it.
+    pickCamera: boolean;
     // While starting: waiting on the camera, or how much of the tracker has
     // downloaded (0 to 1, only the first time; it's cached after).
     stage: "camera" | "loading" | null;
@@ -124,15 +126,22 @@ function teardown() {
 // Why the camera didn't start, in words that say what to do about it.
 export function cameraProblem(e: unknown): string {
     const name = e instanceof Error ? e.name : "";
-    if (name === "NotAllowedError" || name === "SecurityError") return "Camera access was blocked. Allow it from the camera icon in the address bar, then try again.";
+    if (name === "NotAllowedError" || name === "SecurityError") return "Camera access was blocked. Click the camera icon at the left of the address bar, choose Allow, then try again.";
     if (name === "NotFoundError" || name === "OverconstrainedError") return "No camera found. Plug one in, or pick another camera in Settings → Hand control.";
     if (name === "NotReadableError" || name === "AbortError") return "Another app is using the camera. Close it and try again.";
     return "The camera couldn't start. Try again.";
 }
 
+// No camera, or not the one picked: trying again won't help until another is chosen.
+export function cameraMissing(e: unknown): boolean {
+    const name = e instanceof Error ? e.name : "";
+    return name === "NotFoundError" || name === "OverconstrainedError";
+}
+
 export const useHands = create<HandStore>()((set, get) => ({
     status: "off",
     error: null,
+    pickCamera: false,
     stage: null,
     progress: null,
     download: null,
@@ -142,11 +151,11 @@ export const useHands = create<HandStore>()((set, get) => ({
             // Turned off on purpose, so it stays off next time.
             useSettings.getState().set({ handsAutoStart: false });
             teardown();
-            set({ status: "off", error: null, stage: null, progress: null });
+            set({ status: "off", error: null, pickCamera: false, stage: null, progress: null });
             return;
         }
         if (get().status !== "off" && get().status !== "error") return;
-        set({ status: "starting", error: null, stage: "camera" });
+        set({ status: "starting", error: null, pickCamera: false, stage: "camera" });
 
         // The tracker loads while the camera is asked for, not after.
         const tracker = warmUpHands();
@@ -161,7 +170,7 @@ export const useHands = create<HandStore>()((set, get) => ({
             });
         } catch (e) {
             teardown();
-            set({ status: "error", error: cameraProblem(e), stage: null });
+            set({ status: "error", error: cameraProblem(e), pickCamera: cameraMissing(e), stage: null });
             return;
         }
         if (get().status !== "starting") return teardown();

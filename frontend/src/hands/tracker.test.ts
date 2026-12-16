@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cameraProblem } from "./tracker";
+import { cameraMissing, cameraProblem } from "./tracker";
 
 const err = (name: string) => Object.assign(new Error(name), { name });
 
@@ -10,5 +10,12 @@ describe("cameraProblem", () => {
         expect(cameraProblem(err("NotReadableError"))).toMatch(/Another app/);
         expect(cameraProblem(err("TypeError"))).toMatch(/Try again/);
         expect(cameraProblem("nope")).toMatch(/Try again/);
+    });
+
+    it("knows when picking another camera is the fix", () => {
+        expect(cameraMissing(err("NotFoundError"))).toBe(true);
+        expect(cameraMissing(err("OverconstrainedError"))).toBe(true);
+        expect(cameraMissing(err("NotAllowedError"))).toBe(false);
+        expect(cameraMissing("nope")).toBe(false);
     });
 });

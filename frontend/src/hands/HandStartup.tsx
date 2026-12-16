@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import styled from "styled-components";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -7,6 +7,7 @@ import { Button } from "../components/ui";
 import { COMPACT } from "../ui/compact";
 import { spin } from "../ui/keyframes";
 import { drop, EASE_OUT_CSS } from "../ui/motion";
+import { useUI } from "../ui/store";
 import { useHands } from "./tracker";
 
 // While hand control starts: the camera, the tracker's download (about 22 MB,
@@ -15,13 +16,16 @@ import { useHands } from "./tracker";
 const Spot = styled.div`
     position: absolute;
     top: calc(var(--topbar) + var(--gap));
-    left: 50%;
+    // Centred on the view between the docked panels, like the tutorial and
+    // the start card.
+    left: calc(50% + (var(--left-inset, 0px) - var(--right-inset, 0px)) / 2);
     translate: -50% 0;
     width: min(340px, calc(100% - 24px));
     z-index: 65;
 
     @media ${COMPACT} {
         top: calc(var(--topbar) + env(safe-area-inset-top, 0px) + 8px);
+        left: 50%;
     }
 `;
 
@@ -127,6 +131,20 @@ export function HandStartup() {
     const download = useHands((s) => s.download);
     const loaded = useHands((s) => s.loaded);
     const setEnabled = useHands((s) => s.setEnabled);
+    const pickCamera = useHands((s) => s.pickCamera);
+    const shown = status === "starting" || status === "error";
+
+    // Escape closes the card, as Cancel or Close would, unless a dialog
+    // opened over it (like Settings) has it first.
+    useEffect(() => {
+        if (!shown) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== "Escape" || e.defaultPrevented || useUI.getState().showSettings) return;
+            void useHands.getState().setEnabled(false);
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [shown]);
 
     const camera = stage === "camera" ? "now" : "done";
     const downloaded = loaded || (download !== null && download.loaded >= download.total);
@@ -136,9 +154,9 @@ export function HandStartup() {
 
     return (
         <AnimatePresence>
-            {(status === "starting" || status === "error") && (
+            {shown && (
                 <Spot key="hand-startup">
-                    <Card {...drop} role="status" aria-label="Starting hand control">
+                    <Card {...drop} role={status === "error" ? "alert" : "status"} aria-label={status === "error" ? "Hand control didn't start" : "Starting hand control"}>
                         <header>
                             {status === "error" ? <WarningCircle size={18} weight="fill" color="var(--danger)" /> : <Hand size={18} weight="fill" />}
                             {status === "error" ? "Hand control didn't start" : "Turning on hand control"}
@@ -148,21 +166,21 @@ export function HandStartup() {
                         ) : (
                             <Steps>
                                 <Step state={camera} Icon={Camera} label={camera === "done" ? "Camera on" : "Asking for the camera"}>
-                                    {camera === "now" && <small>Allow it in the box your browser shows.</small>}
+                                    {camera === "now" && <small>Click Allow in your browser's pop-up, near the address bar. Video stays on this device.</small>}
                                 </Step>
                                 {!loaded && (
                                     <Step state={fetching} Icon={DownloadSimple} label={downloaded ? "Hand tracking downloaded" : "Downloading hand tracking"}>
                                         {fetching === "now" && (
                                             <>
                                                 <small>{download ? `${mb(download.loaded)} of ${mb(download.total)} · only the first time` : "Starting the download…"}</small>
-                                                <Bar aria-hidden>
+                                                <Bar role="progressbar" aria-label="Download" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
                                                     <i style={{ width: `${Math.round(share * 100)}%` }} />
                                                 </Bar>
                                             </>
                                         )}
                                     </Step>
                                 )}
-                                <Step state={ready} Icon={Hand} label="Getting it ready">
+                                <Step state={ready} Icon={Hand} label="Starting hand tracking">
                                     {ready === "now" && <small>A few seconds.</small>}
                                 </Step>
                             </Steps>
@@ -171,9 +189,15 @@ export function HandStartup() {
                             {status === "error" ? (
                                 <>
                                     <Button onClick={() => void setEnabled(false)}>Close</Button>
-                                    <Button $variant="primary" onClick={() => void setEnabled(true)}>
+                                    {/* No camera: picking another in Settings comes first. */}
+                                    <Button $variant={pickCamera ? undefined : "primary"} onClick={() => void setEnabled(true)}>
                                         Try again
                                     </Button>
+                                    {pickCamera && (
+                                        <Button $variant="primary" onClick={() => useUI.getState().setShowSettings(true)}>
+                                            Open settings
+                                        </Button>
+                                    )}
                                 </>
                             ) : (
                                 <Button onClick={() => void setEnabled(false)}>Cancel</Button>
