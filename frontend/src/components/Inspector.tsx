@@ -22,6 +22,7 @@ import { toggleInspector, useInspectorVisible } from "../ui/inspector";
 import { loadCsg } from "../scene/csg";
 import { UNIT_SCALE, useSettings } from "../settings/store";
 import { ColorPicker } from "./ColorPicker";
+import { shortcut } from "../ui/keys";
 import { Button, FieldLabel, IconButton, Panel, PanelHeader, PanelTitle, Segment, Segmented, Select, TextButton } from "./ui";
 
 const Root = styled(Panel)`
@@ -199,13 +200,6 @@ function ObjectActions({ onDuplicate, onDelete, editing }: { onDuplicate: () => 
             </Action>
         </Actions>
     );
-}
-
-// Keyboard shortcuts as this computer writes them: ⌘G on a Mac, Ctrl+G elsewhere.
-const MAC = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
-function shortcut(key: string, shift = false) {
-    if (MAC) return `${shift ? "⇧" : ""}⌘${key}`;
-    return `Ctrl+${shift ? "Shift+" : ""}${key}`;
 }
 
 const DEG = 180 / Math.PI;
@@ -537,7 +531,7 @@ function GroupRow({ groups }: { groups: string[] }) {
         </Button>
     );
     const ungroupButton = (
-        <Button $variant="outline" onClick={ungroupSelection} title={`Let the parts go (${shortcut("G", true)})`}>
+        <Button $variant="outline" onClick={ungroupSelection} title={`Let the parts go (${shortcut("G", { shift: true })})`}>
             <SelectionSlash size={16} />
             Ungroup
         </Button>

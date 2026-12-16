@@ -127,7 +127,7 @@ for (const theme of ['light', 'dark'] as const) {
     // Just the tree's leaves, picked from the scene's list (the panel is
     // docked open; the button would close it).
     const leaves = page.getByRole('list', { name: 'Objects' }).getByRole('button', { name: 'Leaves', exact: true })
-    if (!(await leaves.isVisible())) await page.getByTitle('Inspector').click()
+    if (!(await leaves.isVisible())) await page.getByTitle('Details').click()
     await leaves.click()
     // Off the panel, so nothing shows a tooltip.
     await page.mouse.move(600, 650)

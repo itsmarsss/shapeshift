@@ -9,7 +9,7 @@ test('fits a phone: toolbar along the bottom and one sheet at a time', async ({ 
 
   await page.getByTitle('Assistant').click()
   await expect(page.getByLabel('Message the assistant')).toBeVisible()
-  await page.getByTitle('Inspector').click()
+  await page.getByTitle('Details').click()
   await expect(page.getByLabel('Message the assistant')).toBeHidden()
 
   await page.getByTitle('More').click()

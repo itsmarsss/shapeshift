@@ -74,6 +74,17 @@ const Area = styled.div`
     }
 `;
 
+// The page's heading, for screen readers only.
+const Heading = styled.h1`
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+`;
+
 const Stage = styled.div`
     position: absolute;
     inset: var(--topbar) 0 0 0;
@@ -216,11 +227,13 @@ export function Layout() {
             <SkipLink href="#scene-panel" onClick={skipToPanel}>
                 Skip to scene panel
             </SkipLink>
+            <Heading>ShapeShift editor</Heading>
             <Topbar />
             {/* Before the 3D view in the page, so Tab reaches the Scene panel on
                 the left before the view's own buttons, the way it looks. */}
             <Inspector />
-            <Area>
+            {/* The work area: a landmark screen readers can jump to. */}
+            <Area as="main" id="main">
                 <Stage style={{ background: SCENE_BACKDROP[theme] }}>
                     <Viewport />
                 </Stage>

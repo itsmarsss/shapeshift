@@ -75,7 +75,7 @@ const Face = styled.button`
         color: var(--text);
     }
     &:hover {
-        background: var(--accent);
+        background: var(--accent-fill);
         color: var(--accent-text);
     }
 `;
@@ -105,8 +105,8 @@ const Buttons = styled.div`
     }
     button[aria-pressed="true"] {
         color: var(--accent-text);
-        background: var(--accent);
-        border-color: var(--accent);
+        background: var(--accent-fill);
+        border-color: var(--accent-fill);
     }
     span {
         font-size: 10px;
@@ -119,6 +119,26 @@ const Buttons = styled.div`
         }
         span {
             display: none;
+        }
+    }
+    // On a phone the buttons are drawn small (30px, scaled to 85%), so each
+    // gets a bigger invisible touch area, about 40px tall. Sideways it only
+    // reaches into the gaps, so a tap never lands on the wrong button; the
+    // outer two reach further out.
+    @media ${COMPACT} and (pointer: coarse) {
+        button {
+            position: relative;
+        }
+        button::after {
+            content: "";
+            position: absolute;
+            inset: -9px -3px;
+        }
+        button:first-child::after {
+            left: -9px;
+        }
+        button:last-child::after {
+            right: -9px;
         }
     }
 `;
