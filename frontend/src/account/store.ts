@@ -44,8 +44,35 @@ const LINK_KEY = "shapeshift-cloud-scene";
 const SIGNED_IN_KEY = "shapeshift-signed-in";
 const AUTOSAVE_MS = 2500;
 
-function thumbnail() {
-    return takeSnapshot({ view: "iso", maxSize: 360, clean: true })?.dataUrl;
+// The picture shown in My scenes, on Explore and when a share link unfurls:
+// the whole scene fitted into the tiles' 4:3 shape, on a soft grey like the
+// editor's. The 3D view's own background is see-through, which a JPEG can't
+// keep, so without this it turns black.
+const THUMB = { width: 400, height: 300, backdrop: "#ececef" };
+async function thumbnail(): Promise<string | undefined> {
+    const shot = takeSnapshot({ view: "iso", maxSize: 720, clean: true, format: "png" });
+    if (!shot) return undefined;
+    try {
+        const image = new Image();
+        image.src = shot.dataUrl;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = THUMB.width;
+        canvas.height = THUMB.height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return undefined;
+        ctx.fillStyle = THUMB.backdrop;
+        ctx.fillRect(0, 0, THUMB.width, THUMB.height);
+        // The view is framed around the scene, so fit it in whole rather than crop.
+        const scale = Math.min(THUMB.width / shot.width, THUMB.height / shot.height);
+        const w = shot.width * scale;
+        const h = shot.height * scale;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(image, (THUMB.width - w) / 2, (THUMB.height - h) / 2, w, h);
+        return canvas.toDataURL("image/jpeg", 0.85);
+    } catch {
+        return undefined;
+    }
 }
 
 function remember(id: string | null, title = "") {
@@ -140,11 +167,11 @@ export const useAccount = create<AccountState>()((set, get) => ({
         set({ save: "saving", saveError: null });
         try {
             if (cloudId) {
-                const { scene } = await api.update(cloudId, { doc, thumbnail: thumbnail(), ...(title ? { title } : {}) });
+                const { scene } = await api.update(cloudId, { doc, thumbnail: await thumbnail(), ...(title ? { title } : {}) });
                 set({ save: "saved", cloudTitle: scene.title });
                 remember(scene.id, scene.title);
             } else {
-                const { scene } = await api.create(title || "Untitled scene", doc, thumbnail());
+                const { scene } = await api.create(title || "Untitled scene", doc, await thumbnail());
                 set({ save: "saved", cloudId: scene.id, cloudTitle: scene.title });
                 remember(scene.id, scene.title);
             }

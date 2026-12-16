@@ -1,5 +1,6 @@
 import styled, { css, keyframes } from "styled-components";
 import { EASE_OUT_CSS } from "../ui/motion";
+import { shimmer } from "../ui/keyframes";
 
 // Pieces shared by the pages around the editor (home, Explore, pricing), so
 // they look like one site.
@@ -34,7 +35,8 @@ export const entering = css`
     }
 `;
 
-export const Container = styled.main`
+// SiteShell puts every page inside one <main>, so this is a plain box.
+export const Container = styled.div`
     width: min(1120px, 100%);
     margin: 0 auto;
     padding: 36px 24px 64px;
@@ -66,6 +68,7 @@ export const PageHead = styled.header`
         color: var(--text-muted);
         font-size: 15px;
         line-height: 1.5;
+        text-wrap: pretty;
     }
 
     @media (max-width: 640px) {
@@ -89,8 +92,8 @@ export const SectionHead = styled.div`
         letter-spacing: -0.01em;
     }
     span {
-        color: var(--text-faint);
-        font-weight: 600;
+        color: var(--text-muted);
+        font-weight: 500;
     }
 `;
 
@@ -139,6 +142,17 @@ export const TileArt = styled.div`
         display: block;
         ${appearing}
     }
+    // A picture that's still being drawn: a sweep of light says it's on its
+    // way rather than missing. Still when motion is turned down.
+    &[aria-busy="true"] {
+        background: linear-gradient(90deg, var(--surface-raised) 25%, var(--surface-hover) 50%, var(--surface-raised) 75%);
+        background-size: 200% 100%;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+        &[aria-busy="true"] {
+            animation: ${shimmer} 1.4s linear infinite;
+        }
+    }
 `;
 
 export const TileCaption = styled.div`
@@ -152,14 +166,16 @@ export const TileCaption = styled.div`
         text-overflow: ellipsis;
         white-space: nowrap;
     }
+    // Up to two lines, so a short description isn't cut off mid-phrase.
     small {
-        display: block;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
         margin-top: 2px;
         color: var(--text-muted);
         font-size: 12px;
+        line-height: 1.4;
         overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 `;
 
