@@ -14,7 +14,8 @@ function applyList<T extends Entity>(list: T[], change: { upsert: { entity: T; i
     return next;
 }
 
-export type VersionData = { objects: SceneObject[]; lights: Light[] };
+// forPrint is missing on versions saved before rooms shared it.
+export type VersionData = { objects: SceneObject[]; lights: Light[]; forPrint?: boolean };
 
 // Saved copies of a room's scene, newest last.
 export class VersionList {
@@ -60,6 +61,7 @@ export class RoomState {
     chat: SharedTurn[];
     environment: Environment = "none";
     animation: Animation = emptyAnimation();
+    forPrint = false;
 
     constructor(objects: SceneObject[] = [], lights: Light[] = [], version = 0, chat: SharedTurn[] = []) {
         this.objects = objects;
@@ -93,6 +95,7 @@ export class RoomState {
         this.lights = lights;
         if (ops.environment) this.environment = ops.environment;
         if (ops.animation) this.animation = ops.animation;
+        if (ops.forPrint !== undefined) this.forPrint = ops.forPrint;
         this.version++;
         return { ok: true, version: this.version };
     }

@@ -121,4 +121,75 @@ describe("live session", () => {
         expect(socket().ops()[0].ops.objects.upsert.map((u) => u.entity.name)).toEqual(["Seed"]);
         expect(useScene.getState().doc.objects).toHaveLength(1);
     });
+
+    it("shares made for printing: sends it, undoes it, and applies other people's", () => {
+        session.useCollab.getState().join("room-12345");
+        socket().open();
+        socket().receive(welcome([box("theirs")]));
+
+        useScene.getState().run({ type: "forPrint", on: true });
+        expect(socket().ops().at(-1)?.ops.forPrint).toBe(true);
+        useScene.getState().undo();
+        expect(useScene.getState().doc.forPrint).toBeUndefined();
+        expect(socket().ops().at(-1)?.ops.forPrint).toBe(false);
+        expect(socket().ops()).toHaveLength(2);
+
+        const none = { objects: { upsert: [], remove: [] }, lights: { upsert: [], remove: [] } };
+        socket().receive({ type: "ops", from: "them", version: 3, ops: { ...none, forPrint: true } });
+        expect(useScene.getState().doc.forPrint).toBe(true);
+        // A change from someone else that doesn't mention it leaves it alone.
+        socket().receive({ type: "ops", from: "them", version: 4, ops: { ...none, objects: { upsert: [{ entity: box("theirs", 2) }], remove: [] } } });
+        expect(useScene.getState().doc.forPrint).toBe(true);
+        socket().receive({ type: "ops", from: "them", version: 5, ops: { ...none, forPrint: false } });
+        expect(useScene.getState().doc.forPrint).toBeUndefined();
+        // Remote changes are never echoed back.
+        expect(socket().ops()).toHaveLength(2);
+    });
+
+    it("takes made for printing from the room on joining, and keeps the local one when the room doesn't say", () => {
+        useScene.getState().run({ type: "forPrint", on: true });
+        session.useCollab.getState().join("room-12345");
+        socket().open();
+        socket().receive({ ...welcome([box("theirs")]), forPrint: false } as ServerMessage);
+        expect(useScene.getState().doc.forPrint).toBeUndefined();
+        session.useCollab.getState().leave();
+
+        useScene.getState().run({ type: "forPrint", on: true });
+        session.useCollab.getState().join("room-12345");
+        socket().open();
+        // An older room that doesn't know about it.
+        socket().receive(welcome([box("theirs")]));
+        expect(useScene.getState().doc.forPrint).toBe(true);
+        session.useCollab.getState().leave();
+
+        useScene.getState().run({ type: "forPrint", on: false });
+        session.useCollab.getState().join("room-12345");
+        socket().open();
+        socket().receive({ ...welcome([box("theirs")]), forPrint: true } as ServerMessage);
+        expect(useScene.getState().doc.forPrint).toBe(true);
+    });
+
+    it("seeds a new room with a print scene as made for printing", () => {
+        useScene.getState().run([{ type: "forPrint", on: true }, { type: "add", primitive: "box", name: "Part" }]);
+        session.useCollab.getState().share();
+        socket().open();
+        socket().receive({ ...welcome(), forPrint: false } as ServerMessage);
+        expect(socket().ops()[0].ops.forPrint).toBe(true);
+        expect(useScene.getState().doc.forPrint).toBe(true);
+    });
+
+    it("restores a version's made for printing when it has one", () => {
+        session.useCollab.getState().join("room-12345");
+        socket().open();
+        socket().receive(welcome([box("theirs")]));
+        session.useCollab.getState().restoreVersion("v1");
+        socket().receive({ type: "version", id: "v1", objects: [box("old")], lights: [], forPrint: true });
+        expect(useScene.getState().doc.forPrint).toBe(true);
+        expect(socket().ops().at(-1)?.ops.forPrint).toBe(true);
+        // Older versions don't say, so the current setting stays.
+        session.useCollab.getState().restoreVersion("v0");
+        socket().receive({ type: "version", id: "v0", objects: [box("older")], lights: [] });
+        expect(useScene.getState().doc.forPrint).toBe(true);
+        expect(useScene.getState().doc.objects.map((o) => o.id)).toEqual(["older"]);
+    });
 });
