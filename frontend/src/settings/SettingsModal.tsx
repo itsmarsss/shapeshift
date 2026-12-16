@@ -496,6 +496,18 @@ function Section({ id }: { id: SectionId }) {
                             ]}
                         />
                     </Row>
+                    <Row label="Take the quick tour">
+                        <Button
+                            type="button"
+                            $variant="outline"
+                            onClick={() => {
+                                useUI.getState().setShowSettings(false);
+                                useUI.getState().setShowOnboarding(true);
+                            }}
+                        >
+                            Start
+                        </Button>
+                    </Row>
                 </Group>
             );
         case "viewport":
@@ -650,18 +662,6 @@ function Section({ id }: { id: SectionId }) {
                 <Group>
                     <Row label="Share anonymous usage" hint="Sends anonymous timings and crash reports, never who you are. Helps us make ShapeShift easier.">
                         <Toggle k="shareUsage" />
-                    </Row>
-                    <Row label="Show the intro again">
-                        <Button
-                            type="button"
-                            $variant="outline"
-                            onClick={() => {
-                                useUI.getState().setShowSettings(false);
-                                useUI.getState().setShowOnboarding(true);
-                            }}
-                        >
-                            Show
-                        </Button>
                     </Row>
                     <Row label="Reset settings" hint="Puts every setting back to its default">
                         <Button
