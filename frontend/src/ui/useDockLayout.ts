@@ -45,6 +45,7 @@ const onResize = (cb: () => void) => {
     return () => window.removeEventListener("resize", cb);
 };
 const useWindowHeight = () => useSyncExternalStore(onResize, () => window.innerHeight);
+const useWindowWidth = () => useSyncExternalStore(onResize, () => window.innerWidth);
 
 export function useDockLayout() {
     const compact = useCompact();
@@ -250,14 +251,31 @@ export function usePanelDrag(id: DockPanelId) {
     return { onPointerDown, onClickCapture, style: { cursor: "grab", touchAction: "none" } as CSSProperties };
 }
 
+const FLOAT_WIDTH = 360;
+const FLOAT_HEIGHT = 520;
+const FLOAT_INSET = 80;
+
+// A floating panel's box. One just popped out has no spot yet, so it moves
+// well into the view from the side it usually docks on, or it would look
+// like nothing happened. It keeps the same size when dragged after.
+export function floatingRect(id: DockPanelId, spot: { x: number; y: number } | null | undefined, w: number, h: number): CSSProperties {
+    const width = Math.max(200, Math.min(FLOAT_WIDTH, w - 16));
+    const height = Math.max(200, Math.min(FLOAT_HEIGHT, h - TOPBAR - 48));
+    const placed = !!spot && spot.x >= 0;
+    const left = placed ? spot.x : id === "inspector" ? Math.min(FLOAT_INSET, Math.max(8, w - width - 8)) : Math.max(8, w - width - FLOAT_INSET);
+    const top = placed ? spot.y : TOPBAR + 24;
+    return { position: "fixed", left, top, right: "auto", bottom: "auto", width, height, maxHeight: "none", zIndex: 70 };
+}
+
 // Where a panel goes, and the handle to drag it by.
 export function useDockPanel<T extends HTMLElement>(id: DockPanelId) {
     const layout = useDockLayout();
     const ref = useRef<T>(null);
     const handle = usePanelDrag(id);
     const docked = layout.docked(id);
-    const spot = layout.floating[id];
-    const floatingStyle: CSSProperties | undefined = spot && spot.x >= 0 ? { position: "fixed", left: spot.x, top: spot.y, right: "auto", bottom: "auto", zIndex: 70 } : undefined;
+    const w = useWindowWidth();
+    const h = useWindowHeight();
+    const floatingStyle = id in layout.floating ? floatingRect(id, layout.floating[id], w, h) : undefined;
     return {
         docked,
         ref,
