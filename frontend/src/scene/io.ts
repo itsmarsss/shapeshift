@@ -1,10 +1,9 @@
 import * as THREE from "three";
-import { boundsIn, flipWinding, toMeshGeometry } from "./geometry";
+import { boundsIn, flipWinding } from "./geometry";
 import { holeGroups, solidMeshes } from "./holes";
 import { loadCsg } from "./csg";
 import { animationClip } from "./clip";
-import { DEFAULT_MATERIAL } from "./commands";
-import { SceneDoc, type SceneObject } from "@shapeshift/shared/scene/schema";
+import { SceneDoc } from "@shapeshift/shared/scene/schema";
 import { track } from "../telemetry";
 import { withoutHidden } from "./visibility";
 
@@ -112,31 +111,17 @@ export async function exportGLB(doc: SceneDoc) {
     download(await glbBuffer(doc), await exportName("glb"), "model/gltf-binary");
 }
 
-export async function importModel(file: File): Promise<SceneObject[]> {
-    const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
-    const gltf = await new GLTFLoader().parseAsync(await file.arrayBuffer(), "");
-    gltf.scene.updateMatrixWorld(true);
-    const objects: SceneObject[] = [];
-    gltf.scene.traverse((node) => {
-        if (!(node instanceof THREE.Mesh)) return;
-        const position = new THREE.Vector3();
-        const quaternion = new THREE.Quaternion();
-        const scale = new THREE.Vector3();
-        node.matrixWorld.decompose(position, quaternion, scale);
-        const rotation = new THREE.Euler().setFromQuaternion(quaternion);
-        const material = Array.isArray(node.material) ? node.material[0] : node.material;
-        const color = material && "color" in material ? `#${(material.color as THREE.Color).getHexString()}` : DEFAULT_MATERIAL.color;
-        objects.push({
-            id: "",
-            name: node.name || file.name.replace(/\.[^.]+$/, ""),
-            geometry: toMeshGeometry(node.geometry),
-            position: position.toArray(),
-            rotation: [rotation.x, rotation.y, rotation.z],
-            scale: scale.toArray(),
-            material: { ...DEFAULT_MATERIAL, color },
-        });
-    });
-    return objects;
+// How the print dialog reads the scene: one unit prints as 10 cm, so a 1 unit
+// box comes out 100 mm wide (its Medium size). Imported print files use the same
+// scale the other way, so they print at the size they were made.
+export const PRINT_MM_PER_UNIT = 100;
+
+// The print size to start the dialog on: the size things are in the scene at
+// that scale, unless that's too small to print well or bigger than the Large
+// choice, when it's Medium.
+export function defaultPrintSize(longest: number): number {
+    const real = Math.round(longest * PRINT_MM_PER_UNIT * 10) / 10;
+    return real >= 10 && real <= 150 ? real : 100;
 }
 
 export type PrintOptions = {
@@ -157,7 +142,10 @@ export function printableBounds(doc: SceneDoc, ids: string[] = []) {
 // scene made for printing (like the keychain template) says how big it is;
 // anything else starts at a medium size.
 export function startingPrintSize(longest: number | null, printScale?: number): number {
-    if (!printScale || !longest) return 100;
+    if (!longest) return 100;
+    // A print template knows its size; otherwise the object's own size when it
+    // reads as a real print (an imported STL), else a sensible 100 mm.
+    if (!printScale) return defaultPrintSize(longest);
     return Math.min(2000, Math.max(1, Math.round(longest * printScale)));
 }
 

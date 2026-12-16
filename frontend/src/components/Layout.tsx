@@ -22,6 +22,7 @@ import { SelectionBar } from "./SelectionBar";
 import { HandStartup } from "../hands/HandStartup";
 import { Guide } from "./Guide";
 import { ViewCube } from "./ViewCube";
+import { ModelDrop } from "./ModelDrop";
 import { Tooltips } from "./Tooltip";
 import { RoomChat } from "../collab/RoomChat";
 import { Viewport } from "../viewport/Viewport";
@@ -247,6 +248,7 @@ export function Layout() {
                 <HandStartup />
                 <ViewCube />
                 <Toasts />
+                <ModelDrop />
                 <Suspense fallback={null}>{handsOn && <HandUI />}</Suspense>
             </Area>
             <DockFrames />
