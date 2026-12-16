@@ -20,6 +20,15 @@ const Row = styled.div`
     flex-wrap: wrap;
 `;
 
+// Stretched across the dialog, with the choices sharing the width evenly.
+const Wide = styled(Segmented)`
+    display: flex;
+
+    > * {
+        flex: 1;
+    }
+`;
+
 const Size = styled(Input)`
     width: 84px;
 `;
@@ -40,6 +49,13 @@ const Warning = styled.p`
     padding: 8px 10px;
     border-radius: var(--radius);
     background: var(--surface-raised);
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.4;
+`;
+
+const Note = styled.p`
+    margin: 8px 0 0;
     color: var(--text-muted);
     font-size: 12px;
     line-height: 1.4;
@@ -87,22 +103,22 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
             {selectedObjects.length > 0 && (
                 <Section>
                     <FieldLabel>What to print</FieldLabel>
-                    <Segmented>
-                        <Segment type="button" $active={!onlySelected} onClick={() => setOnlySelected(false)}>
+                    <Wide role="group" aria-label="What to print">
+                        <Segment type="button" $active={!onlySelected} aria-pressed={!onlySelected} onClick={() => setOnlySelected(false)}>
                             Whole scene
                         </Segment>
-                        <Segment type="button" $active={onlySelected} onClick={() => setOnlySelected(true)}>
+                        <Segment type="button" $active={onlySelected} aria-pressed={onlySelected} onClick={() => setOnlySelected(true)}>
                             Selected ({selectedObjects.length})
                         </Segment>
-                    </Segmented>
+                    </Wide>
                 </Section>
             )}
             <Section>
                 <FieldLabel>Size of the longest side</FieldLabel>
                 <Row>
-                    <Segmented>
+                    <Segmented role="group" aria-label="Size">
                         {PRESETS.map((p) => (
-                            <Segment key={p.size} type="button" $active={size === p.size} onClick={() => setSize(p.size)}>
+                            <Segment key={p.size} type="button" $active={size === p.size} aria-pressed={size === p.size} onClick={() => setSize(p.size)}>
                                 {p.label}
                             </Segment>
                         ))}
@@ -132,8 +148,9 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
             {flat && <Warning>Flat planes have no thickness, so they won't print. Use a thin box instead.</Warning>}
             <Button $variant="primary" disabled={!valid || busy} onClick={download}>
                 <DownloadSimple size={16} />
-                Download STL
+                Download STL for printing
             </Button>
+            <Note>An STL file is what 3D printers and their slicer apps open.</Note>
         </Dialog>
     );
 }
