@@ -16,6 +16,7 @@ export function diffToOps(diff: DocDiff): Ops {
         lights: toOps(diff.lights),
         ...(diff.environment ? { environment: diff.environment.after } : {}),
         ...(diff.animation ? { animation: diff.animation.after } : {}),
+        ...(diff.forPrint ? { forPrint: !!diff.forPrint.after } : {}),
     };
 }
 
@@ -26,18 +27,20 @@ function toChanges<T extends { id: string }>(part: { upsert: { entity: T; index?
     ];
 }
 
-// The environment's previous value doesn't matter when applying, only the new one.
+// The previous values of the environment, animation and made for printing
+// don't matter when applying, only the new ones.
 export function opsToDiff(ops: Ops): DocDiff {
     return {
         objects: toChanges<SceneObject>(ops.objects),
         lights: toChanges<Light>(ops.lights),
         ...(ops.environment ? { environment: { before: ops.environment, after: ops.environment } } : {}),
         ...(ops.animation ? { animation: { before: ops.animation, after: ops.animation } } : {}),
+        ...(ops.forPrint !== undefined ? { forPrint: { before: ops.forPrint, after: ops.forPrint } } : {}),
     };
 }
 
 export function isEmptyOps(ops: Ops) {
-    return !ops.objects.upsert.length && !ops.objects.remove.length && !ops.lights.upsert.length && !ops.lights.remove.length && !ops.environment && !ops.animation;
+    return !ops.objects.upsert.length && !ops.objects.remove.length && !ops.lights.upsert.length && !ops.lights.remove.length && !ops.environment && !ops.animation && ops.forPrint === undefined;
 }
 
 // Everything needed to turn `local` into the room's copy of the scene.
@@ -46,9 +49,14 @@ export function syncDiff(
     objects: SceneObject[],
     lights: Light[],
     environment: SceneDoc["environment"] = local.environment,
-    animation: SceneDoc["animation"] = local.animation
+    animation: SceneDoc["animation"] = local.animation,
+    // Missing from rooms older than shared made for printing; then the local setting stays.
+    forPrint: boolean | undefined = local.forPrint
 ): DocDiff {
-    return diffDocs(local, { ...local, objects, lights, environment, animation });
+    const next: SceneDoc = { ...local, objects, lights, environment, animation };
+    if (forPrint) next.forPrint = true;
+    else delete next.forPrint;
+    return diffDocs(local, next);
 }
 
 export { emptyOps };

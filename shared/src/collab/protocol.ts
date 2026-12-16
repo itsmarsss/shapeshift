@@ -34,6 +34,9 @@ export const Ops = z.object({
     environment: Environment.optional(),
     // The whole animation, replaced at once; the last write wins.
     animation: Animation.optional(),
+    // Made for printing, for the whole scene; missing means unchanged. Older
+    // clients never send it.
+    forPrint: z.boolean().optional(),
 });
 export type Ops = z.infer<typeof Ops>;
 
@@ -97,11 +100,11 @@ export type ClientMessage = z.infer<typeof ClientMessage>;
 export type Peer = { id: string; name: string; color: string; presence: Presence };
 
 export type ServerMessage =
-    | { type: "welcome"; you: Peer; peers: Peer[]; objects: SceneObject[]; lights: Light[]; environment?: Environment; animation?: Animation; version: number; chat: SharedTurn[]; messages?: RoomMessage[] }
+    | { type: "welcome"; you: Peer; peers: Peer[]; objects: SceneObject[]; lights: Light[]; environment?: Environment; animation?: Animation; forPrint?: boolean; version: number; chat: SharedTurn[]; messages?: RoomMessage[] }
     | { type: "said"; message: RoomMessage }
     | { type: "chat"; turn: SharedTurn }
     | { type: "versions"; versions: VersionMeta[] }
-    | { type: "version"; id: string; objects: SceneObject[]; lights: Light[] }
+    | { type: "version"; id: string; objects: SceneObject[]; lights: Light[]; forPrint?: boolean }
     | { type: "ops"; from: string; ops: Ops; version: number }
     | { type: "ack"; id: string; version: number }
     | { type: "peer"; peer: Peer }

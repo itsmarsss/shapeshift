@@ -48,7 +48,21 @@ describe("room state", () => {
         expect(room.version).toBe(0);
     });
 
+    it("shares made for printing, and leaves it alone when a change doesn't mention it", () => {
+        const room = new RoomState();
+        expect(room.forPrint).toBe(false);
+        room.apply(ops((o) => (o.forPrint = true)));
+        expect(room.forPrint).toBe(true);
+        room.apply(ops((o) => o.objects.upsert.push({ entity: box("a") })));
+        expect(room.forPrint).toBe(true);
+        room.apply(ops((o) => (o.forPrint = false)));
+        expect(room.forPrint).toBe(false);
+        expect(room.version).toBe(3);
+    });
+
     it("validates client messages", () => {
+        expect(ClientMessage.safeParse({ type: "ops", id: "1", ops: { ...emptyOps(), forPrint: true } }).success).toBe(true);
+        expect(ClientMessage.safeParse({ type: "ops", id: "1", ops: { ...emptyOps(), forPrint: "yes" } }).success).toBe(false);
         expect(ClientMessage.safeParse({ type: "ops", id: "1", ops: emptyOps() }).success).toBe(true);
         expect(ClientMessage.safeParse({ type: "ops", id: "1", ops: { objects: { upsert: [{ entity: { id: "x" } }], remove: [] }, lights: { upsert: [], remove: [] } } }).success).toBe(false);
         expect(ClientMessage.safeParse({ type: "rename", name: "   " }).success).toBe(false);
