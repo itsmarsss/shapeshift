@@ -2,38 +2,39 @@ import { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { HAND_HOVER_EVENT } from "../hands/pointer";
 
-// Tooltips for the editor's buttons, by mouse or by hand. A button's name
-// (its title) shows first; keep pointing and a line about what it does
-// follows. They replace the browser's own, which are slow to appear and never
-// show for a hand.
+// Tooltips for the editor's buttons, by mouse, by hand or by keyboard focus.
+// A button's name (its title) shows first; keep pointing and a line about
+// what it does follows. They replace the browser's own, which are slow to
+// appear and never show for a hand.
 
-// What buttons do, matched on the start of their names.
-const ABOUT: [string, string][] = [
-    ["Add a ", "Puts this ready-made object in the scene, as one group you can move"],
-    ["Add ", "Puts this shape in the middle of the floor. Drag it to move it"],
+// What buttons do, by their whole name (a shortcut in brackets at the end,
+// like "Settings (⌘,)", is left out). Only names that mean one thing
+// everywhere belong here; a button whose name is shared, or made up from
+// parts, gives its own line with `data-tip`.
+const ABOUT = new Map<string, string>([
     ["All shapes", "Every shape you can add, including stars, text and tubes"],
-    ["Snap", "Moves, turns and resizes in even steps, so things line up"],
     ["Undo", "Takes back the last change (⌘Z)"],
     ["Redo", "Puts back what you undid (⇧⌘Z)"],
     ["History", "Every change so far. Click one to go back to it"],
     ["Animation timeline", "Keyframes for making things move, and recording a video"],
     ["Turn on hand control", "Control the editor with your hands through the camera"],
     ["Turn off hand control", "Stops the camera and hand tracking"],
+    ["Try hand control again", "Asks for the camera again and starts hand tracking"],
     ["Inspector", "Size, colour and material of what's selected"],
     ["Assistant", "Describe what to build or change, by typing or out loud"],
     ["Settings", "Look, controls, hand tracking and your data"],
     ["Drag to turn the view", "Drag to orbit, or click a face to look from that side"],
-    ["Fit", "Moves the camera so everything (or the selection) is in view (F)"],
+    ["Fit everything in view", "Moves the camera so everything is in view (F)"],
+    ["Fit the selection in view", "Moves the camera so the selection is in view (F)"],
     ["Reset the view", "Back to the camera's starting angle"],
     ["Export for 3D printing", "Saves an STL at the size you choose"],
     ["Start from a template", "Opens a ready-made scene to change"],
     ["Send feedback", "Tell us what's working and what isn't"],
-    ["Workplane", "Click a face, and new shapes and drags follow that surface"],
-    ["Ruler", "Click two points to measure the distance between them"],
     ["Group", "Joins the selection so it moves as one (⌘G)"],
     ["Ungroup", "Splits a group back into its pieces (⇧⌘G)"],
-    ["Delete", "Removes what's selected (Delete)"],
-];
+]);
+
+const aboutFor = (name: string) => ABOUT.get(name.replace(/\s*\([^)]*\)$/, "")) ?? null;
 
 const NAME_DELAY = 350;
 const ABOUT_DELAY = 1100;
@@ -70,7 +71,9 @@ const Tip = styled.div`
     }
 `;
 
-// Where the tip sits: under the button, over it, or to its right (for the toolbar down the left edge).
+// Where the tip sits: under the button, over it, or to its right. A container
+// can ask for a side with data-tip-side="right" (the toolbar down the left,
+// where a tip below would cover the next button).
 type Side = "below" | "above" | "right";
 type Shown = { el: HTMLElement; name: string; about: string | null; long: boolean; x: number; y: number; side: Side };
 
@@ -115,11 +118,12 @@ export function Tooltips() {
             const name = borrowTitle(el);
             if (!name) return;
             current.current = el;
-            const about = el.dataset.tip ?? ABOUT.find(([start]) => name.startsWith(start))?.[1] ?? null;
+            const about = el.dataset.tip ?? aboutFor(name);
+            const asked = el.closest<HTMLElement>("[data-tip-side]")?.dataset.tipSide === "right";
             const place = (long: boolean) => {
                 if (current.current !== el || !el.isConnected) return hide();
                 const rect = el.getBoundingClientRect();
-                const side: Side = rect.left < 120 ? "right" : rect.bottom + 70 < window.innerHeight ? "below" : "above";
+                const side: Side = asked || rect.left < 120 ? "right" : rect.bottom + 70 < window.innerHeight ? "below" : "above";
                 const x = side === "right" ? rect.right + 10 : Math.min(Math.max(rect.left + rect.width / 2, 140), window.innerWidth - 140);
                 const y = side === "right" ? rect.top + rect.height / 2 : side === "below" ? rect.bottom + 8 : rect.top - 8;
                 setShown({ el, name, about: about !== name ? about : null, long, x, y, side });
@@ -128,14 +132,24 @@ export function Tooltips() {
             if (about) timers.current.push(window.setTimeout(() => place(true), ABOUT_DELAY + (fast ? 0 : NAME_DELAY)));
         };
 
+        // A pressed button keeps quiet until the pointer leaves it, so its tip
+        // doesn't come back over the panel it just opened.
+        let pressed: HTMLElement | null = null;
+        const down = (e: PointerEvent) => {
+            pressed = target(e.target);
+            hide();
+        };
         const over = (e: PointerEvent) => {
             if (e.pointerType === "touch") return;
             const el = target(e.target);
+            if (el && el === pressed) return;
             if (el) show(el, false);
             else if (current.current) hide();
         };
         const out = (e: PointerEvent) => {
-            if (current.current && !current.current.contains(e.relatedTarget as Node | null)) hide();
+            const to = e.relatedTarget as Node | null;
+            if (pressed && !pressed.contains(to)) pressed = null;
+            if (current.current && !current.current.contains(to)) hide();
         };
         // A hand pointing at a button gets its tip straight away.
         const hand = (e: Event) => {
@@ -143,15 +157,38 @@ export function Tooltips() {
             if (el && target(el)) show(target(el)!, true);
             else if (!el) hide();
         };
+        // Keyboard focus shows the tip too, so icon-only buttons have a name.
+        // Not for focus a click left behind or focus put back after a dialog
+        // closes (neither shows a focus ring), nor for a disabled button.
+        const focusIn = (e: FocusEvent) => {
+            const el = target(e.target);
+            if (!el || el !== e.target || el.matches(":disabled") || !el.matches(":focus-visible")) return;
+            show(el, false);
+        };
+        const focusOut = (e: FocusEvent) => {
+            if (current.current && current.current === e.target) hide();
+        };
+        // A tip left behind by something that moved would point at nothing.
+        const moved = () => {
+            if (current.current) hide();
+        };
         document.addEventListener("pointerover", over);
         document.addEventListener("pointerout", out);
-        document.addEventListener("pointerdown", hide, true);
+        document.addEventListener("pointerdown", down, true);
+        document.addEventListener("focusin", focusIn);
+        document.addEventListener("focusout", focusOut);
+        window.addEventListener("scroll", moved, true);
+        window.addEventListener("resize", moved);
         window.addEventListener(HAND_HOVER_EVENT, hand);
         return () => {
             hide();
             document.removeEventListener("pointerover", over);
             document.removeEventListener("pointerout", out);
-            document.removeEventListener("pointerdown", hide, true);
+            document.removeEventListener("pointerdown", down, true);
+            document.removeEventListener("focusin", focusIn);
+            document.removeEventListener("focusout", focusOut);
+            window.removeEventListener("scroll", moved, true);
+            window.removeEventListener("resize", moved);
             window.removeEventListener(HAND_HOVER_EVENT, hand);
         };
     }, []);

@@ -15,10 +15,14 @@ export function ago(at: number | null | undefined) {
 
 export const bytes = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : n > 1e3 ? `${Math.round(n / 1e3)} KB` : `${n} B`);
 
-// "Ada Lovelace" → "AL", "ada.lovelace@x.com" → "AL".
+// "Ada Lovelace" → "AL". An email gives one letter, from before the @:
+// "ada.lovelace@x.com" → "A", "zz-17@x.com" → "Z". Digits and other
+// non-letters are skipped.
 export function initials(label: string) {
-    const parts = label.split(/[\s@._-]+/).filter(Boolean);
-    return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
+    const letters = (word: string) => word.match(/\p{L}/u)?.[0] ?? "";
+    if (label.includes("@")) return letters(label.split("@")[0]).toUpperCase() || "?";
+    const words = label.split(/\s+/).map(letters).filter(Boolean);
+    return words.slice(0, 2).join("").toUpperCase() || "?";
 }
 
 // A steady colour per person, from their name or email.

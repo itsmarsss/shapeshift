@@ -50,6 +50,11 @@ type UIState = {
 // bottom of the screen, so opening one closes the others, and all start closed.
 // The assistant also starts closed on laptop-sized screens, where it would
 // take a third of the view; the get-started card offers it instead.
+// Narrow windows (under 1100px) also keep one panel open at a time, so the
+// 3D view and the timeline under it keep enough room.
+const NARROW_WIDTH = 1100;
+const oneAtATime = () => isCompact() || (typeof window !== "undefined" && window.innerWidth < NARROW_WIDTH);
+
 export const useUI = create<UIState>()((set) => ({
     showInspector: !isCompact(),
     sceneOpen: false,
@@ -59,9 +64,9 @@ export const useUI = create<UIState>()((set) => ({
     showTemplates: false,
     showFeedback: false,
     showHistory: false,
-    setShowInspector: (showInspector) => set(showInspector && isCompact() ? { showInspector, showChat: false, showHistory: false } : { showInspector }),
-    setShowChat: (showChat) => set(showChat && isCompact() ? { showChat, showInspector: false, showHistory: false } : { showChat }),
-    setShowHistory: (showHistory) => set(showHistory && isCompact() ? { showHistory, showInspector: false, showChat: false } : { showHistory }),
+    setShowInspector: (showInspector) => set(showInspector && oneAtATime() ? { showInspector, showChat: false, showHistory: false } : { showInspector }),
+    setShowChat: (showChat) => set(showChat && oneAtATime() ? { showChat, showInspector: false, showHistory: false } : { showChat }),
+    setShowHistory: (showHistory) => set(showHistory && oneAtATime() ? { showHistory, showInspector: false, showChat: false } : { showHistory }),
     setShowSettings: (showSettings) => set({ showSettings }),
     setShowTemplates: (showTemplates) => set({ showTemplates }),
     setShowFeedback: (showFeedback) => set({ showFeedback }),
