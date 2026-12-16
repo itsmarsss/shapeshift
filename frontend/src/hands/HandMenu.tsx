@@ -1,12 +1,11 @@
 import { useEffect, useRef, type ComponentType } from "react";
 import styled, { keyframes } from "styled-components";
-import { ArrowUUpLeft, ArrowUUpRight, Copy, CornersOut, Cube, Cylinder, Globe, Microphone, Polygon, Selection, Trash, type Icon } from "@phosphor-icons/react";
+import { ArrowUUpLeft, Copy, CornersOut, Cube, Cylinder, Globe, Microphone, Selection, Trash, type Icon } from "@phosphor-icons/react";
 import type { Primitive } from "@shapeshift/shared/scene/schema";
 import { ConeIcon, TorusIcon } from "../components/icons";
 import { useScene } from "../scene/store";
 import { restingAt } from "../scene/commands";
 import { duplicateSelection, removeSelection } from "../scene/selection";
-import { startEditPoints, stopEditPoints } from "../scene/editPoints";
 import { floorPointAt, frameSelection, windowToView } from "../viewport/frame";
 import { toggleVoice } from "../ui/voice";
 import { PalmTracker } from "./palm";
@@ -30,9 +29,7 @@ const ITEMS: Item[] = [
     { label: "Ring", Icon: TorusIcon, act: addShape("torus") },
     { label: "Duplicate", Icon: Copy, act: duplicateSelection, needsSelection: true },
     { label: "Delete", Icon: Trash, act: removeSelection, needsSelection: true },
-    { label: "Edit points", Icon: Polygon, act: () => (useScene.getState().mode === "edit" ? stopEditPoints() : startEditPoints()), needsSelection: true },
     { label: "Undo", Icon: ArrowUUpLeft, act: () => useScene.getState().undo() },
-    { label: "Redo", Icon: ArrowUUpRight, act: () => useScene.getState().redo() },
     { label: "Fit view", Icon: CornersOut, act: frameSelection },
     { label: "Talk", Icon: Microphone, act: toggleVoice },
 ];
@@ -70,8 +67,9 @@ const SHAPE_ITEMS: Item[] = [
     { label: "Delete", Icon: Trash, act: removeSelection, needsSelection: true },
 ];
 
-// Wide enough that the choices around the ring don't touch.
-const RADIUS = 128;
+// Wide enough that the choices around the ring sit well apart, so a shaky
+// hand doesn't land on the one next to it. Ten at most on a ring.
+const RADIUS = 156;
 const HIT = 44;
 // Moving the hand this far past the ring, losing it, or waiting closes the menu.
 const LEAVE = RADIUS + 110;
@@ -119,13 +117,16 @@ const Option = styled.div<{ $hover: boolean; $off: boolean }>`
     justify-content: center;
     gap: 2px;
     background: ${(p) => (p.$hover ? "var(--accent)" : "var(--surface)")};
-    color: ${(p) => (p.$hover ? "var(--accent-text)" : p.$off ? "var(--text-faint)" : "var(--text)")};
+    color: ${(p) => (p.$hover ? "var(--accent-text)" : "var(--text)")};
     border: 1px solid ${(p) => (p.$hover ? "var(--accent)" : "var(--border-strong)")};
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    // Choices that need a selected shape fade until there is one.
+    opacity: ${(p) => (p.$off ? 0.4 : 1)};
     transform: scale(${(p) => (p.$hover ? 1.12 : 1)});
     transition: transform 0.1s ease, background 0.1s ease;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
+    white-space: nowrap;
 `;
 
 // The hand menu: hold an open palm and a ring of choices appears around the
