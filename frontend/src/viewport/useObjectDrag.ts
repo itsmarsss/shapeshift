@@ -93,7 +93,7 @@ export function useObjectDrag({ positions, pick, busy, canDrag = always, surface
                 (Math.abs(bottom) < 0.01 ||
                     useScene
                         .getState()
-                        .doc.objects.some((o) => !dragged.has(o.id) && Math.abs(worldBounds(o).max[1] - bottom) < 0.02));
+                        .doc.objects.some((o) => !dragged.has(o.id) && !o.hidden && Math.abs(worldBounds(o).max[1] - bottom) < 0.02));
 
             // The top of another shape under the pointer, if there is one.
             // Anywhere on it counts, not just its top face, so it's forgiving.

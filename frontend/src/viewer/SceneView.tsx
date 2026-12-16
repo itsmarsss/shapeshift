@@ -7,6 +7,7 @@ import { worldBounds } from "../assistant/assistant";
 import { evaluate } from "../scene/animation";
 import { useCsg } from "../scene/csg";
 import { cutGeometries } from "../scene/holes";
+import { shownObjects } from "../scene/visibility";
 import { SceneEnvironment } from "../viewport/SceneEnvironment";
 import { SceneLight } from "../viewport/SceneLight";
 import { SceneMesh } from "../viewport/SceneMesh";
@@ -41,10 +42,11 @@ function Capture() {
 function Frame({ doc }: { doc: SceneDoc }) {
     const controls = useThree((s) => s.controls) as unknown as CameraControls | null;
     useEffect(() => {
-        if (!controls || !doc.objects.length) return;
-        const solid = doc.objects.filter((o) => o.geometry.type !== "plane");
+        const shown = shownObjects(doc.objects);
+        if (!controls || !shown.length) return;
+        const solid = shown.filter((o) => o.geometry.type !== "plane");
         const box = new THREE.Box3();
-        for (const o of solid.length ? solid : doc.objects) {
+        for (const o of solid.length ? solid : shown) {
             const b = worldBounds(o);
             box.expandByPoint(new THREE.Vector3(...b.min)).expandByPoint(new THREE.Vector3(...b.max));
         }
@@ -67,7 +69,7 @@ function Scene({ doc, look }: { doc: SceneDoc; look: SceneLook }) {
         setTime(loop ? clock.current % duration : Math.min(clock.current, duration));
     });
     const poses = useMemo(() => (animated ? evaluate(doc.animation, time) : new Map()), [animated, doc, time]);
-    const objects = doc.objects.map((o) => {
+    const objects = shownObjects(doc.objects).map((o) => {
         const p = poses.get(o.id);
         return p ? { ...o, position: p.position ?? o.position, rotation: p.rotation ?? o.rotation, scale: p.scale ?? o.scale, material: p.color ? { ...o.material, color: p.color } : o.material } : o;
     });

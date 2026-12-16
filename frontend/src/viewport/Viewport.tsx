@@ -26,6 +26,7 @@ import { EditOverlay } from "./EditOverlay";
 import { SnapshotBridge } from "./SnapshotBridge";
 import { CameraBridge } from "./CameraBridge";
 import { useObjectDrag } from "./useObjectDrag";
+import { shownObjects } from "../scene/visibility";
 import { useGizmoColors } from "./GizmoTheme";
 import { useGizmoHands } from "./gizmoHands";
 import { startEditPoints, stopEditPoints } from "../scene/editPoints";
@@ -141,7 +142,8 @@ function SceneItems({ objects, lights, selectedIds, selectedId, hoveredId, peerC
     const mode = useScene((s) => s.mode);
     const select = useScene((s) => s.select);
     const drawn = useRef(new Map<string, Vec3>());
-    drawn.current = new Map([...objects.map((o) => [o.id, o.position] as const), ...lights.map((l) => [l.id, l.position] as const)]);
+    // What a drag may move: locked objects stay put even when selected.
+    drawn.current = new Map([...objects.flatMap((o) => (o.locked ? [] : [[o.id, o.position] as const])), ...lights.map((l) => [l.id, l.position] as const)]);
     const positions = useCallback(() => drawn.current, []);
     // A tool like the workplane or ruler takes the press instead of a drag.
     const canDrag = useCallback(() => useTools.getState().tool === "select", []);
@@ -171,6 +173,10 @@ function SceneItems({ objects, lights, selectedIds, selectedId, hoveredId, peerC
     // In object mode a press selects (and may drag); clicks only select in the other modes.
     const click = mode === "object" ? noop : pick;
     const clickLight = mode === "object" ? noop : (id: string) => select(id);
+    // A locked object takes no presses, so they reach whatever is behind it
+    // (or empty space, which clears the selection). Tools like the ruler and
+    // the workplane still work on it.
+    const lockedClick = tool === "select" ? undefined : pick;
     // Double-clicking a shape edits its points; double-clicking another while
     // editing moves on to that one.
     const editPoints = useCallback((id: string, e: ThreeEvent<MouseEvent>) => {
@@ -199,10 +205,10 @@ function SceneItems({ objects, lights, selectedIds, selectedId, hoveredId, peerC
                     hovered={o.id === hovered}
                     peerColor={peerColors.get(o.id)}
                     showSelection={mode === "object"}
-                    onSelect={click}
-                    onPress={onPointerDown}
-                    onDoubleClick={editPoints}
-                    onHover={onHover}
+                    onSelect={o.locked ? lockedClick : click}
+                    onPress={o.locked ? undefined : onPointerDown}
+                    onDoubleClick={o.locked ? undefined : editPoints}
+                    onHover={o.locked ? undefined : onHover}
                     meshRef={o.id === selectedId ? setSelectedMesh : undefined}
                     cut={cuts.get(o.id)}
                     look={looks.get(o.id)}
@@ -227,8 +233,8 @@ export function Viewport() {
     const baseObjects = useScene((s) => s.doc.objects);
     const baseLights = useScene((s) => s.doc.lights);
     const poses = useTimeline((s) => s.poses);
-    // Animated objects show where the timeline puts them.
-    const objects = useMemo(() => withPoses(baseObjects, poses), [baseObjects, poses]);
+    // Animated objects show where the timeline puts them. Hidden ones aren't drawn at all.
+    const objects = useMemo(() => withPoses(shownObjects(baseObjects), poses), [baseObjects, poses]);
     const lights = useMemo(() => withLightPoses(baseLights, poses), [baseLights, poses]);
     const environment = useScene((s) => s.doc.environment);
     const selectedId = useScene((s) => s.selectedId);
@@ -288,7 +294,8 @@ export function Viewport() {
     const ground = useMemo(() => groundFor(objects), [objects]);
     const selectedObject = objects.find((o) => o.id === selectedId);
     const selectedLight = lights.find((l) => l.id === selectedId);
-    const selectedObjects = objects.filter((o) => selectedIds.includes(o.id));
+    // Locked objects can be selected from the list, but get no handles.
+    const selectedObjects = objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
 
     // Shift-click adds or removes one object. Clicking a grouped object picks
     // its whole group; Alt-click picks just that part.
@@ -302,10 +309,13 @@ export function Viewport() {
             if (id !== useScene.getState().selectedId) select(id);
             return;
         }
+        const pressed = objects.find((o) => o.id === id);
+        if (pressed?.locked) return;
         if (event.shiftKey) return select(id, { toggle: true });
-        const group = objects.find((o) => o.id === id)?.group;
+        const group = pressed?.group;
         if (group && !event.altKey) {
-            const members = objects.filter((o) => o.group === group && o.id !== id).map((o) => o.id);
+            // Locked parts of the group stay out, so a drag leaves them where they are.
+            const members = objects.filter((o) => o.group === group && o.id !== id && !o.locked).map((o) => o.id);
             return selectMany([...members, id]);
         }
         select(id);
@@ -422,7 +432,7 @@ export function Viewport() {
             {mode === "object" && tool === "select" && !transformMode && selectedObjects.length > 0 && <SizeHandles objects={selectedObjects} gizmoBusy={gizmoBusy} />}
 
             {/* Lights have no size handles, so they always get the move arrows. */}
-            {mode === "object" && (transformMode || selectedLight) && selectedObjects.length <= 1 && selectedId && selectedMesh && (
+            {mode === "object" && (transformMode || selectedLight) && selectedObjects.length <= 1 && selectedId && selectedMesh && !selectedObject?.locked && (
                 <TransformControls
                     ref={gizmoRef}
                     object={selectedMesh}

@@ -51,7 +51,7 @@ function Model({ parts }: { parts: Part[] }) {
 export default function HeroScene({ doc, interactive = true }: { doc: SceneDoc; interactive?: boolean }) {
     const still = useReducedMotion();
     // Holes are left out: there's no cutting library on these pages.
-    const parts = useMemo(() => doc.objects.filter((o) => !o.hole).map((o) => ({ o, geometry: clayGeometry(o), material: clayMaterial(o) })), [doc]);
+    const parts = useMemo(() => doc.objects.filter((o) => !o.hole && !o.hidden).map((o) => ({ o, geometry: clayGeometry(o), material: clayMaterial(o) })), [doc]);
     // The scene is moved so its middle sits where the camera turns, so
     // dragging spins it in place; the shadow goes under its lowest point.
     const { center, floor, radius } = useMemo(() => {
