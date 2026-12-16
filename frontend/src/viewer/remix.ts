@@ -21,10 +21,13 @@ export function openPendingRemix() {
         if (!doc.success) return;
         const title = wrapped ? String((stored as { title?: unknown }).title ?? "") : "";
         const before = useScene.getState().doc;
-        const replaced = before.objects.length > 0 || before.lights.length > 0;
+        const hadWork = before.objects.length > 0 || before.lights.length > 0;
         // A remix is a new scene, so it mustn't autosave over a linked cloud scene.
         localStorage.removeItem("shapeshift-cloud-scene");
         useScene.getState().replaceDoc(doc.data);
+        // The same scene opened again changes nothing, and Undo would then
+        // take back an older edit instead.
+        const replaced = hadWork && useScene.getState().doc !== before;
         // Waits for the camera if the view hasn't loaded yet.
         frameScene();
         track("remix_opened");
