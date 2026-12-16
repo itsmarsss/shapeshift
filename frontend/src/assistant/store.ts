@@ -8,7 +8,7 @@ import { useFirstSteps } from "../components/firstStepsStore";
 import { runTurn } from "./agent";
 import { newTurnContext, type Activity, type TurnContext } from "./executor";
 import type { AgentInfo, WireMessage } from "@shapeshift/shared/assistant/protocol";
-import { AgentError, fetchAgentInfo, httpTransport, type Transport } from "./transport";
+import { AgentError, fetchAgentInfo, httpTransport, isQuota, type Transport } from "./transport";
 import { loadChat, saveChat } from "./persist";
 import { onRoomChat, sendChatTurn, useCollab } from "../collab/session";
 import type { SharedTurn } from "@shapeshift/shared/collab/protocol";
@@ -38,7 +38,8 @@ export type Turn = {
     attachments?: string[];
     items: TurnItem[];
     status: TurnStatus;
-    // `quota` is set when the monthly allowance ran out, to offer a way to get more.
+    // `quota` is set when the monthly allowance ran out, or a visitor hit a
+    // shared daily limit, to offer a way to get more.
     // `code` says why, so a busy or unset-up assistant can offer what works without it.
     error?: { message: string; retryable: boolean; quota?: boolean; code?: AgentError["code"] };
     // Done by the editor itself (a quick command like "make it red"), without
@@ -196,8 +197,8 @@ export const useAssistant = create<AssistantState>()((set, get) => {
                     status: "error",
                     error: {
                         message: error.message,
-                        retryable: error.code !== "bad_request" && error.code !== "not_configured" && error.code !== "quota",
-                        ...(error.code === "quota" ? { quota: true } : {}),
+                        retryable: error.code !== "bad_request" && error.code !== "not_configured" && !isQuota(error.code),
+                        ...(isQuota(error.code) ? { quota: true } : {}),
                         code: error.code,
                     },
                 }));

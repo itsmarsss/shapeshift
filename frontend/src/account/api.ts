@@ -1,5 +1,6 @@
 import type { SceneDoc } from "@shapeshift/shared/scene/schema";
 import type { BillingInterval, PlanId, Usage } from "@shapeshift/shared/billing/plans";
+import { deviceHeaders } from "./device";
 
 export type User = { id: string; email: string; name: string | null; plan: PlanId };
 export type CloudScene = { id: string; title: string; size: number; createdAt: number; updatedAt: number; publicSlug: string | null; listed?: boolean };
@@ -15,13 +16,13 @@ export class ApiError extends Error {
     }
 }
 
-async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+async function call<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
     let res: Response;
     try {
         res = await fetch(path, {
             method: init.method ?? "GET",
             credentials: "same-origin",
-            headers: init.body === undefined ? undefined : { "Content-Type": "application/json" },
+            headers: { ...(init.body === undefined ? {} : { "Content-Type": "application/json" }), ...init.headers },
             body: init.body === undefined ? undefined : JSON.stringify(init.body),
         });
     } catch {
@@ -34,7 +35,8 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
 
 export const api = {
     me: () => call<{ user: User | null }>("/api/me"),
-    usage: () => call<Usage>("/api/usage"),
+    // Visitors are counted per browser, so say which one this is.
+    usage: () => call<Usage>("/api/usage", { headers: deviceHeaders() }),
     billing: () => call<{ available: boolean }>("/api/billing"),
     checkout: (interval: BillingInterval) => call<{ url: string }>("/api/billing/checkout", { method: "POST", body: { interval } }),
     portal: () => call<{ url: string }>("/api/billing/portal", { method: "POST" }),

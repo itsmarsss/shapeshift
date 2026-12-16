@@ -23,6 +23,8 @@ export function busyHelp(error: Turn["error"]): BusyHelp | null {
             return { headline: OFFLINE };
         // Their own words: what ran out, or to slow down, then what still works.
         case "quota":
+        case "network_limit":
+        case "guests_busy":
         case "rate_limited":
             return { headline: error.message, more: STILL_WORK };
         default:
