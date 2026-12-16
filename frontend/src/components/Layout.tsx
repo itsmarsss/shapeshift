@@ -79,6 +79,43 @@ const Stage = styled.div`
     inset: var(--topbar) 0 0 0;
 `;
 
+// The first stop for Tab: jumps past the top bar to the Scene panel. Hidden
+// until it has keyboard focus.
+const SkipLink = styled.a`
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 1100;
+    padding: 8px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    color: var(--text);
+    text-decoration: none;
+
+    &:not(:focus) {
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        white-space: nowrap;
+    }
+`;
+
+function skipToPanel(e: React.MouseEvent) {
+    e.preventDefault();
+    const focus = () => {
+        const panel = document.querySelector<HTMLElement>("[data-panel='inspector']");
+        const first = panel?.querySelector<HTMLElement>("[role='option'], button, input, select, textarea, a[href]");
+        first?.focus();
+        return !!first;
+    };
+    if (focus()) return;
+    useUI.getState().setShowInspector(true);
+    setTimeout(focus, 300);
+}
+
 const Note = styled.div`
     position: absolute;
     left: 50%;
@@ -176,7 +213,13 @@ export function Layout() {
             }
         >
             <GlobalStyle />
+            <SkipLink href="#scene-panel" onClick={skipToPanel}>
+                Skip to scene panel
+            </SkipLink>
             <Topbar />
+            {/* Before the 3D view in the page, so Tab reaches the Scene panel on
+                the left before the view's own buttons, the way it looks. */}
+            <Inspector />
             <Area>
                 <Stage style={{ background: SCENE_BACKDROP[theme] }}>
                     <Viewport />
@@ -194,7 +237,6 @@ export function Layout() {
                 <Suspense fallback={null}>{handsOn && <HandUI />}</Suspense>
             </Area>
             <DockFrames />
-            <Inspector />
             <HistoryPanel />
             <Guide />
             <Tooltips />
