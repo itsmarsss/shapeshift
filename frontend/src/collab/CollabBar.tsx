@@ -229,12 +229,14 @@ const Divider = styled.hr`
     background: var(--border);
 `;
 
+type Shared = { id: string; link: string };
+
 // A link people can look at but not change. It saves the scene to the cloud
-// first (signing in if needed), then turns on its public link.
-function ViewLink({ onSignIn }: { onSignIn: () => void }) {
+// first (signing in if needed), then turns on its public link. The link is
+// kept by CollabBar so it is still there when the popover opens again.
+function ViewLink({ shared, setShared, onSignIn }: { shared: Shared | null; setShared: (s: Shared) => void; onSignIn: () => void }) {
     const user = useAccount((s) => s.user);
     const cloudId = useAccount((s) => s.cloudId);
-    const [shared, setShared] = useState<{ id: string; link: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const { copied, copy } = useCopy(1500);
@@ -305,7 +307,8 @@ export function CollabBar() {
     const leave = useCollab((s) => s.leave);
     const rename = useCollab((s) => s.rename);
     const [open, setOpen] = useState(false);
-    const { copied, copy: copyText } = useCopy<"room" | "view">(1500);
+    const { copied, copy: copyText } = useCopy(1500);
+    const [viewLink, setViewLink] = useState<Shared | null>(null);
     const [draftName, setDraftName] = useState(name);
     const wrap = useRef<HTMLDivElement>(null);
 
@@ -316,7 +319,7 @@ export function CollabBar() {
     const link = roomId ? roomLink(roomId) : "";
 
     // Clipboard can be blocked; the link is still selectable.
-    const copy = () => copyText(link, "room");
+    const copy = () => copyText(link);
 
     return (
         <Wrap ref={wrap}>
@@ -352,7 +355,7 @@ export function CollabBar() {
                     // change of state (the scene goes live for everyone with
                     // the link), not something to walk into by accident.
                     <Panel {...drop} style={{ transformOrigin: "top right" }} role="dialog" aria-label="Share">
-                        <ViewLink onSignIn={() => setOpen(false)} />
+                        <ViewLink shared={viewLink} setShared={setViewLink} onSignIn={() => setOpen(false)} />
                         <Divider />
                         <div>
                             <b>Build together, live</b>
@@ -377,7 +380,7 @@ export function CollabBar() {
                             <Row>
                                 <Input readOnly value={link} onFocus={(e) => e.target.select()} />
                                 <Button $variant="primary" onClick={copy} title="Copy link">
-                                    {copied === "room" ? <Check size={16} /> : <Copy size={16} />}
+                                    {copied ? <Check size={16} /> : <Copy size={16} />}
                                 </Button>
                             </Row>
                         </div>
