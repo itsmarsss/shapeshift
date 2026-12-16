@@ -86,7 +86,9 @@ const Legend = styled.div`
     position: absolute;
     left: calc(100% + 8px);
     bottom: 0;
-    width: 290px;
+    // As wide as the longest row, so phrases don't break; narrow screens wrap.
+    width: max-content;
+    max-width: calc(100vw - 24px);
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 4px 12px;
@@ -99,11 +101,9 @@ const Legend = styled.div`
         left: 0;
         bottom: auto;
         top: calc(100% + 8px);
-        width: min(290px, calc(100vw - 24px));
     }
     color: var(--text-muted);
     font-size: 12px;
-    white-space: nowrap;
 
     h3 {
         grid-column: 1 / -1;
@@ -238,7 +238,7 @@ export function HandPreview() {
                 </Frame>
             )}
             <Bar>
-                <span className="live" ref={found} data-found="false" role="status">
+                <span className="live" ref={found} data-found="false">
                     <i />
                     <span>{handsText(0)}</span>
                 </span>

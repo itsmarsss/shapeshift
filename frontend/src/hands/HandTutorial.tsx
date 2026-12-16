@@ -232,7 +232,7 @@ const CELEBRATE_MS = 900;
 // Ends the tour, finished or skipped, and says where the rest of the gestures are.
 function finishTour() {
     useSettings.getState().set({ handsTutorialDone: true });
-    handToast("See every gesture with Gestures, by the camera");
+    handToast("See all gestures with the Gestures button");
 }
 
 export function HandTutorial() {
