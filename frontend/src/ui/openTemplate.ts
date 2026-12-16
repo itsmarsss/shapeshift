@@ -1,5 +1,6 @@
 import { applyTemplate, type Template } from "../scene/templates";
-import { showGuide } from "../components/guideStore";
+import { useScene } from "../scene/store";
+import { hideGuide, showGuide, useGuide } from "../components/guideStore";
 import { frameScene } from "../viewport/frame";
 import { track } from "../telemetry";
 import { isCompact } from "./compact";
@@ -16,5 +17,15 @@ export function openTemplate(template: Template) {
     // On a phone the details cover the view; the picked part shows its bar instead.
     if (isCompact()) return;
     useUI.getState().setShowInspector(true);
-    showGuide({ target: '[data-guide="shape-text"]', text: template.focus.hint });
+    const guide = { target: '[data-guide="shape-text"]', text: template.focus.hint };
+    showGuide(guide);
+    // The pointer is about that part, so it goes once something else is picked
+    // (or undo takes the template away), rather than hanging in the middle.
+    const stop = useScene.subscribe((s) => {
+        if (useGuide.getState().guide !== guide) return stop();
+        if (s.selectedIds.length !== 1 || s.selectedIds[0] !== focus) {
+            hideGuide();
+            stop();
+        }
+    });
 }
