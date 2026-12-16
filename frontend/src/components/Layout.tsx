@@ -133,7 +133,8 @@ const Note = styled.div`
     left: 50%;
     bottom: calc(var(--gap) + var(--bottom-offset, 0px) + env(safe-area-inset-bottom, 0px));
     translate: -50% 0;
-    z-index: 95;
+    // Above dialogs (1000), so an Undo after a dialog's own action shows.
+    z-index: 1050;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -147,6 +148,13 @@ const Note = styled.div`
     // Phones keep the toolbar along the bottom, so the note sits above it.
     @media ${COMPACT} {
         bottom: calc(var(--gap) + 56px + var(--bottom-offset, 0px) + env(safe-area-inset-bottom, 0px));
+    }
+
+    // With a dialog open the note moves to the top, clear of the dialog's
+    // buttons along its bottom.
+    body:has([role="dialog"][aria-modal="true"]) & {
+        top: calc(var(--gap) + env(safe-area-inset-top, 0px));
+        bottom: auto;
     }
 `;
 

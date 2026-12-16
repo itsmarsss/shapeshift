@@ -44,6 +44,18 @@ test('says a floating part will fall and drops it in one undo step', async ({ pa
   await expect.poll(() => heightOf(page, 'Ball')).toBe(2)
 })
 
+test('the note after Drop to floor shows over the dialog and undoes it', async ({ page }) => {
+  await openWith(page, [cube('a', 'Base', [0, 0.5, 0]), cube('b', 'Ball', [3, 2, 0])])
+  await fromFileMenu(page, 'Export for 3D printing')
+  const dialog = page.getByRole('dialog', { name: 'Export for 3D printing' })
+  await dialog.getByRole('list', { name: 'Print check' }).getByRole('button', { name: 'Drop to floor' }).click()
+  await expect.poll(() => heightOf(page, 'Ball')).toBe(0.5)
+  const note = page.getByRole('status').filter({ hasText: 'Dropped to the floor.' })
+  await note.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(() => heightOf(page, 'Ball')).toBe(2)
+  await expect(dialog).toBeVisible()
+})
+
 test('shows the part, then goes back to the dialog', async ({ page }) => {
   await openWith(page, [cube('a', 'Base', [0, 0.5, 0]), cube('b', 'Ball', [3, 2, 0])])
   await fromFileMenu(page, 'Export for 3D printing')
