@@ -83,7 +83,8 @@ const Swatch = styled.span<{ $color: string }>`
     margin-top: 4px;
     border-radius: 50%;
     background: ${(p) => p.$color};
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+    // Visible on either theme, so white and black dots don't vanish.
+    box-shadow: inset 0 0 0 1px var(--border-strong);
 `;
 
 const Shot = styled.button<{ $open: boolean }>`
@@ -120,9 +121,9 @@ const More = styled(TextButton).attrs({ $size: "sm" })`
 
 export function ActivityList({ activities }: { activities: Activity[] }) {
     const [open, setOpen] = useState(false);
-    const failed = activities.filter((a) => !a.ok);
-    // Failures stay visible when the list is collapsed.
-    const shown = open || activities.length <= COLLAPSED + 1 ? activities : [...activities.filter((a) => a.ok).slice(0, COLLAPSED), ...failed];
+    // Collapsed, the list keeps the first few lines and every failure, in the
+    // order they happened, so opening it never reshuffles what was there.
+    const shown = open || activities.length <= COLLAPSED + 1 ? activities : activities.filter((a, i) => i < COLLAPSED || !a.ok);
     const hidden = activities.length - shown.length;
     const objectIds = useScene((s) => s.doc.objects.map((o) => o.id).join(" "));
     const select = useScene((s) => s.select);
