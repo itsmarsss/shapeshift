@@ -1,12 +1,15 @@
 import { useRef } from "react";
 import styled from "styled-components";
-import { ArrowCounterClockwise, CornersOut, Eye } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, CornersOut, Play } from "@phosphor-icons/react";
 import { toggleLook } from "../scene/look";
 import { COMPACT } from "../ui/compact";
 import { useScene } from "../scene/store";
 import { frameSelection, orbitBy, resetView, useCameraAngles, viewFrom, type ViewSide } from "../viewport/frame";
 
 const SIZE = 64;
+// The box the turning cube is drawn in: room for its corners as it turns,
+// and clipped there, so it never reaches over the buttons below.
+const BOX = 100;
 // How far the camera turns per pixel dragged, in radians.
 const TURN = 0.012;
 // Moving less than this still counts as a click on a face.
@@ -20,7 +23,7 @@ const Root = styled.div`
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
 
     @media ${COMPACT} {
         top: calc(var(--topbar) + var(--gap) + env(safe-area-inset-top, 0px));
@@ -31,8 +34,11 @@ const Root = styled.div`
 `;
 
 const Stage = styled.div`
-    width: ${SIZE}px;
-    height: ${SIZE}px;
+    width: ${BOX}px;
+    height: ${BOX}px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
     perspective: 240px;
     cursor: grab;
     touch-action: none;
@@ -44,8 +50,8 @@ const Stage = styled.div`
 
 const Cube = styled.div`
     position: relative;
-    width: 100%;
-    height: 100%;
+    width: ${SIZE}px;
+    height: ${SIZE}px;
     transform-style: preserve-3d;
 `;
 
@@ -57,17 +63,16 @@ const Face = styled.button`
     padding: 0;
     border: 1px solid var(--border-strong);
     border-radius: 6px;
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    color: var(--text-muted);
-    font-size: 10px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.02em;
     backface-visibility: hidden;
     cursor: inherit;
 
     [data-dragging] &:hover {
-        background: color-mix(in srgb, var(--surface) 92%, transparent);
-        color: var(--text-muted);
+        background: var(--surface);
+        color: var(--text);
     }
     &:hover {
         background: var(--accent);
@@ -79,11 +84,16 @@ const Buttons = styled.div`
     display: flex;
     gap: 4px;
 
+    /* Captioned like the rail's buttons, so nobody has to guess. */
     button {
-        width: 30px;
-        height: 30px;
-        display: grid;
-        place-items: center;
+        width: 48px;
+        height: 42px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 0;
         border: 1px solid var(--border);
         border-radius: var(--radius);
         background: var(--surface);
@@ -97,6 +107,19 @@ const Buttons = styled.div`
         color: var(--accent-text);
         background: var(--accent);
         border-color: var(--accent);
+    }
+    span {
+        font-size: 10px;
+        line-height: 1;
+    }
+    @media ${COMPACT} {
+        button {
+            width: 30px;
+            height: 30px;
+        }
+        span {
+            display: none;
+        }
     }
 `;
 
@@ -174,12 +197,15 @@ export function ViewCube() {
             <Buttons>
                 <button type="button" title={hasSelection ? "Fit the selection in view (F)" : "Fit everything in view (F)"} disabled={empty} onClick={frameSelection}>
                     <CornersOut size={16} />
+                    <span>Fit</span>
                 </button>
                 <button type="button" title="Reset the view" onClick={resetView}>
                     <ArrowCounterClockwise size={16} />
+                    <span>Reset</span>
                 </button>
                 <button type="button" title={previewing ? "Back to editing (P)" : "Preview: see it lit, without the helpers (P, or hold Space)"} aria-pressed={previewing} onClick={toggleLook}>
-                    <Eye size={16} weight={previewing ? "fill" : "regular"} />
+                    <Play size={16} weight={previewing ? "fill" : "regular"} />
+                    <span>Preview</span>
                 </button>
             </Buttons>
         </Root>
