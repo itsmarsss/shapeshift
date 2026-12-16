@@ -28,6 +28,20 @@ const Body = styled.div`
     overflow: auto;
 `;
 
+// A short question in a Dialog ("Start a new scene?"): a line of text, then
+// its buttons at the end.
+export const Question = styled.div`
+    p {
+        margin: 0 0 16px;
+        color: var(--text-muted);
+    }
+    div {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+`;
+
 export function Dialog({ title, width = 400, onClose, children }: { title: string; width?: number; onClose: () => void; children: ReactNode }) {
     return (
         <Modal label={title} onClose={onClose} style={{ width: `min(${width}px, 100%)` }}>

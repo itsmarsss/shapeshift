@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import styled from "styled-components";
 import { AnimatePresence } from "motion/react";
 import { Modal } from "../components/Modal";
-import { Dialog as Ask } from "../account/Dialog";
+import { Dialog as Ask, Question } from "../account/Dialog";
 import { BookOpen, Cube, Database, Hand, Keyboard, Monitor, PencilSimple, Sparkle, X } from "@phosphor-icons/react";
 import { ModelPicker } from "../components/assistant/ModelPicker";
 import { useModelChoice } from "../assistant/modelChoice";
@@ -213,19 +213,6 @@ const Narrow = styled(Select)`
 const DangerButton = styled(Button).attrs({ $variant: "danger" as const })`
     border-color: var(--border-strong);
     font-weight: 500;
-`;
-
-// The question in a confirm box, with its buttons at the end.
-const AskBody = styled.div`
-    p {
-        margin: 0 0 16px;
-        color: var(--text-muted);
-    }
-    div {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-    }
 `;
 
 // Things in Settings that are asked about first.
@@ -496,7 +483,6 @@ function forgetSavedScene() {
 }
 
 function Section({ id, ask }: { id: SectionId; ask: (what: Asking) => void }) {
-
     switch (id) {
         case "appearance":
             return (
@@ -785,7 +771,7 @@ export function SettingsModal() {
             <AnimatePresence>
                 {asking === "reset" && (
                     <Ask key="reset" title="Reset all settings?" width={360} onClose={stopAsking}>
-                        <AskBody>
+                        <Question>
                             <p>Every setting goes back to how it started. Your scene stays as it is.</p>
                             <div>
                                 <Button onClick={stopAsking}>Cancel</Button>
@@ -800,12 +786,12 @@ export function SettingsModal() {
                                     Reset
                                 </Button>
                             </div>
-                        </AskBody>
+                        </Question>
                     </Ask>
                 )}
                 {asking === "forget" && (
                     <Ask key="forget" title="Forget the saved scene?" width={360} onClose={stopAsking}>
-                        <AskBody>
+                        <Question>
                             <p>This removes the copy kept in this browser. The scene on screen stays open.</p>
                             <div>
                                 <Button onClick={stopAsking}>Cancel</Button>
@@ -818,7 +804,7 @@ export function SettingsModal() {
                                     Forget
                                 </DangerButton>
                             </div>
-                        </AskBody>
+                        </Question>
                     </Ask>
                 )}
             </AnimatePresence>
