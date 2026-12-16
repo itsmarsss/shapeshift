@@ -1,3 +1,5 @@
+import { createElement, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
 import { SceneDoc } from "@shapeshift/shared/scene/schema";
 import { useScene } from "../scene/store";
 import { frameScene } from "../viewport/frame";
@@ -27,8 +29,26 @@ export function openPendingRemix() {
         frameScene();
         track("remix_opened");
         // Someone's own work was there: say where it went, with a way back.
-        if (replaced) void import("./RemixNotice").then(({ showRemixNotice }) => showRemixNotice(title));
+        if (replaced) void import("./RemixNotice").then(({ default: RemixNotice }) => showNotice(RemixNotice, title));
     } catch {
         // Nothing to open.
     }
+}
+
+// Shown on its own, beside the editor rather than inside it.
+function showNotice(Notice: (props: { title: string; close: () => void }) => ReactNode, title: string) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    let open = true;
+    const close = () => {
+        if (!open) return;
+        open = false;
+        // After the current update, since it can be called while the editor renders.
+        setTimeout(() => {
+            root.unmount();
+            host.remove();
+        });
+    };
+    root.render(createElement(Notice, { title, close }));
 }

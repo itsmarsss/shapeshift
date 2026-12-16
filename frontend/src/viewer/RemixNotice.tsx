@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { createRoot } from "react-dom/client";
 import styled from "styled-components";
 import { X } from "@phosphor-icons/react";
 import { Button, IconButton } from "../components/ui";
@@ -25,7 +24,9 @@ const Box = styled.div`
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 `;
 
-function Notice({ title, close }: { title: string; close: () => void }) {
+// Tells someone who remixed a scene over their own work that it's not lost.
+// Mounted on its own by remix.ts, outside the editor's tree.
+export default function RemixNotice({ title, close }: { title: string; close: () => void }) {
     useEffect(() => {
         // Gone after a while, or as soon as the scene changes: after another
         // edit, Undo would take back that edit instead.
@@ -53,22 +54,4 @@ function Notice({ title, close }: { title: string; close: () => void }) {
             </IconButton>
         </Box>
     );
-}
-
-// Tells someone who remixed a scene over their own work that it's not lost.
-export function showRemixNotice(title: string) {
-    const host = document.createElement("div");
-    document.body.append(host);
-    const root = createRoot(host);
-    let open = true;
-    const close = () => {
-        if (!open) return;
-        open = false;
-        // After the current update, since it can be called while the editor renders.
-        setTimeout(() => {
-            root.unmount();
-            host.remove();
-        });
-    };
-    root.render(<Notice title={title} close={close} />);
 }
