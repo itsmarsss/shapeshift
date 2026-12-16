@@ -36,6 +36,10 @@ test('hides, shows, locks and unlocks things from the object list', async ({ pag
   await expect(page.getByRole('button', { name: 'Unlock Box' })).toBeVisible()
   await list.getByRole('button', { name: 'Box', exact: true }).click()
   await expect(page.getByText("Locked, so it can't be moved in the view.")).toBeVisible()
+  // Keys leave it alone too, and say why.
+  await page.keyboard.press('Delete')
+  await expect(page.getByText("It's locked. Unlock it in the list to change it.")).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Unlock Box' })).toBeVisible()
   await page.getByRole('button', { name: 'Unlock', exact: true }).click()
   await expect(page.getByText("Locked, so it can't be moved in the view.")).toHaveCount(0)
 })
