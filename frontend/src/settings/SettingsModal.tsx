@@ -1,10 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import styled from "styled-components";
 import { Modal } from "../components/Modal";
 import { BookOpen, Cube, Database, Hand, Keyboard, Monitor, PencilSimple, Sparkle, X } from "@phosphor-icons/react";
 import { ModelPicker } from "../components/assistant/ModelPicker";
 import { useModelChoice } from "../assistant/modelChoice";
-import { useUI } from "../ui/store";
+import { useUI, type SettingsSection } from "../ui/store";
 import { useHands } from "../hands/tracker";
 import { useSettings, type Settings } from "./store";
 import { Button, IconButton, Segment, Segmented, Select } from "../components/ui";
@@ -433,6 +433,7 @@ const SHORTCUTS: [string, string[]][] = [
     ["Open assistant", [MOD, "L"]],
     ["Focus the assistant", ["/"]],
     ["Open settings", [MOD, ","]],
+    ["Show these shortcuts", ["?"]],
 ];
 
 const SECTIONS = [
@@ -444,7 +445,7 @@ const SECTIONS = [
     { id: "gestures", label: "Gesture guide", Icon: BookOpen },
     { id: "shortcuts", label: "Shortcuts", Icon: Keyboard },
     { id: "data", label: "Data", Icon: Database },
-] as const;
+] as const satisfies readonly { id: SettingsSection; label: string; Icon: unknown }[];
 
 type SectionId = (typeof SECTIONS)[number]["id"];
 
@@ -688,7 +689,15 @@ function Section({ id }: { id: SectionId }) {
 export function SettingsModal() {
     const open = useUI((s) => s.showSettings);
     const setOpen = useUI((s) => s.setShowSettings);
-    const [section, setSection] = useState<SectionId>("appearance");
+    const asked = useUI((s) => s.settingsSection);
+    const [section, setSection] = useState<SectionId>(asked ?? "appearance");
+    // Opened at a given tab (from the camera error, or "?"): go there before
+    // it paints, and clear the request so a plain open later isn't sent there.
+    useLayoutEffect(() => {
+        if (!open || !asked) return;
+        setSection(asked);
+        useUI.setState({ settingsSection: null });
+    }, [open, asked]);
     const close = useCallback(() => setOpen(false), [setOpen]);
     const nav = useRef<HTMLDivElement>(null);
     const id = useId();
