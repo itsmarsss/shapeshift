@@ -77,23 +77,29 @@ async function unbump(env: Env, key: string, when: string, prompts: number, step
 // the steps after it only toward a looser cap on model calls. Returns why it
 // was turned down, without counting anything, or null when it may go ahead.
 // A new prompt uses `cost` prompts (a costlier model uses more); the steps
-// that follow it in the same turn use none, and don't count toward the
-// visitors' daily ceilings either, so a turn under way can finish.
+// that follow it in the same turn use none.
+//
+// For visitors every model call also counts toward the two daily ceilings,
+// as a step, with the same STEPS_PER_PROMPT room per prompt as the monthly
+// allowance. Otherwise a script making up a new browser id for each turn and
+// sending only tool results would never be stopped.
 export async function spend(env: Env, subject: Subject, fresh: boolean, cost = 1): Promise<Blocked | null> {
     const plan = PLANS[subject.plan];
     const add = fresh ? cost : 0;
     const month = period();
     if (!(await bump(env, subject.key, month, add, 1, plan.prompts, plan.prompts * STEPS_PER_PROMPT))) return "quota";
-    if (!subject.network || add === 0) return null;
+    if (!subject.network) return null;
 
     const today = day();
-    if (!(await bump(env, NETWORK_KEY(subject.network), today, add, 0, GUEST_LIMITS.perNetworkPerDay))) {
+    const network = GUEST_LIMITS.perNetworkPerDay;
+    if (!(await bump(env, NETWORK_KEY(subject.network), today, add, 1, network, network * STEPS_PER_PROMPT))) {
         await unbump(env, subject.key, month, add, 1);
         return "network_limit";
     }
-    if (!(await bump(env, ALL_GUESTS_KEY, today, add, 0, guestDailyCap(env)))) {
+    const all = guestDailyCap(env);
+    if (!(await bump(env, ALL_GUESTS_KEY, today, add, 1, all, all * STEPS_PER_PROMPT))) {
         await unbump(env, subject.key, month, add, 1);
-        await unbump(env, NETWORK_KEY(subject.network), today, add, 0);
+        await unbump(env, NETWORK_KEY(subject.network), today, add, 1);
         return "guests_busy";
     }
     return null;
@@ -103,10 +109,10 @@ export async function spend(env: Env, subject: Subject, fresh: boolean, cost = 1
 export async function refund(env: Env, subject: Subject, fresh: boolean, cost = 1) {
     const add = fresh ? cost : 0;
     await unbump(env, subject.key, period(), add, 1);
-    if (!subject.network || add === 0) return;
+    if (!subject.network) return;
     const today = day();
-    await unbump(env, NETWORK_KEY(subject.network), today, add, 0);
-    await unbump(env, ALL_GUESTS_KEY, today, add, 0);
+    await unbump(env, NETWORK_KEY(subject.network), today, add, 1);
+    await unbump(env, ALL_GUESTS_KEY, today, add, 1);
 }
 
 // Drops the visitors' daily counters from before today. Run by the daily cron.

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEVICE_HEADER, GUEST_LIMITS, GUEST_LIMIT_MESSAGES, PLANS } from "@shapeshift/shared/billing/plans";
+import { DEVICE_HEADER, GUEST_LIMITS, GUEST_LIMIT_MESSAGES, PLANS, STEPS_PER_PROMPT } from "@shapeshift/shared/billing/plans";
 import { agentStep } from "./agent";
 import { sha256 } from "./auth";
 import { day, guestDailyCap, handleUsage, pruneDailyUsage, refund, spend, subjectFor } from "./usage";
@@ -125,6 +125,29 @@ describe("visitor allowances", () => {
         expect(await spend(e, subject, true)).toBeNull();
         expect(await spend(e, subject, true)).toBe("guests_busy");
         expect(await spend(e, subject, false)).toBeNull();
+    });
+
+    it("counts tool steps toward the daily ceilings, so new browser ids can't get around them", async () => {
+        const e = env(1);
+        // A fresh id for every step, sending only tool results.
+        const step = async (i: number, ip = "203.0.113.7") => spend(e, await subjectFor(e, new Request("https://x/", { headers: headers({ ip, device: device(i) }) })), false);
+        for (let i = 0; i < STEPS_PER_PROMPT; i++) expect(await step(i)).toBeNull();
+        expect(await step(99)).toBe("guests_busy");
+        // Turning it down didn't count it for that browser.
+        const row = await e.DB.prepare("SELECT steps FROM usage WHERE subject = ?1")
+            .bind((await subjectFor(e, new Request("https://x/", { headers: headers({ device: device(99) }) }))).key)
+            .first<{ steps: number }>();
+        expect(row?.steps ?? 0).toBe(0);
+    });
+
+    it("stops a network sending only tool steps at its daily ceiling", async () => {
+        const e = env(1000);
+        const limit = GUEST_LIMITS.perNetworkPerDay * STEPS_PER_PROMPT;
+        await e.DB.prepare("INSERT INTO usage (subject, period, prompts, steps) VALUES (?1, ?2, 0, ?3)")
+            .bind(`network:${await sha256("shapeshift:203.0.113.7")}`, day(), limit)
+            .run();
+        const subject = await subjectFor(e, new Request("https://x/", { headers: headers({ device: device(1) }) }));
+        expect(await spend(e, subject, false)).toBe("network_limit");
     });
 
     it("gives back the daily counts when a prompt fails on our side", async () => {
