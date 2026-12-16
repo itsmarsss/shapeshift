@@ -14,6 +14,9 @@ import { touchOnly } from "../ui/touch";
 import { track } from "../telemetry";
 import { frameScene } from "../viewport/frame";
 import { STARTER_PROMPT } from "./firstStepsStore";
+import { addShape } from "../scene/selection";
+import { useSettings } from "../settings/store";
+import { useRailPopup } from "../ui/railPopup";
 
 // Places the card; the card itself animates inside it.
 const Spot = styled.div`
@@ -103,12 +106,14 @@ const Failed = styled.div`
     }
 `;
 
+// Two or three tiles in a row, sharing the width.
 const Options = styled.div`
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    display: flex;
     gap: 8px;
 
     button {
+        flex: 1 1 0;
+        min-width: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -125,6 +130,11 @@ const Options = styled.div`
     }
     svg {
         color: var(--text-muted);
+    }
+    small {
+        margin-top: -4px;
+        color: var(--text-muted);
+        font-size: 11px;
     }
 `;
 
@@ -177,9 +187,16 @@ export function StartCard() {
     // suggestions, so the card leaves the asking to it.
     const chatBeside = useUI((s) => s.showChat) && !compact;
     const [dismissed, setDismissed] = useState(false);
+    // Hand control has cards of its own in the middle while it starts, fails
+    // or teaches, so this one waits. Once hands run, their tile goes.
+    const hands = useHands((s) => s.status);
+    const handsTutorialDone = useSettings((s) => s.handsTutorialDone);
+    const handsBusy = hands === "starting" || hands === "error" || (hands === "running" && !handsTutorialDone);
+    // A card from the toolbar (all shapes, lights) would stack on this one.
+    const railPopup = useRailPopup((s) => s.open);
     // "asking" while the assistant builds the snowman, "failed" if it couldn't.
     const [phase, setPhase] = useState<"idle" | "asking" | "failed">("idle");
-    const show = empty && !dismissed && phase !== "asking" && !sheetOpen;
+    const show = empty && !dismissed && phase !== "asking" && !sheetOpen && !handsBusy && !railPopup;
     const touch = touchOnly();
 
     // Using or hiding the card counts as having been here.
@@ -239,7 +256,7 @@ export function StartCard() {
                                 <Shapes size={20} />
                                 Templates
                             </button>
-                            <button onClick={did(() => useScene.getState().run({ type: "add", primitive: "box" }))}>
+                            <button onClick={did(() => void addShape("box"))}>
                                 <Cube size={20} />
                                 Add a box
                             </button>
@@ -250,10 +267,13 @@ export function StartCard() {
                                     Explore
                                 </button>
                             ) : (
-                                <button onClick={did(() => void useHands.getState().setEnabled(true))} onPointerEnter={() => void warmUpHands()}>
-                                    <Hand size={20} />
-                                    Use your hands
-                                </button>
+                                hands !== "running" && (
+                                    <button onClick={did(() => void useHands.getState().setEnabled(true))} onPointerEnter={() => void warmUpHands()}>
+                                        <Hand size={20} />
+                                        Use your hands
+                                        <small>Uses your camera</small>
+                                    </button>
+                                )
                             )}
                         </Options>
                         {NEW_HERE && (
