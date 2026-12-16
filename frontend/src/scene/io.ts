@@ -12,12 +12,37 @@ export function download(data: BlobPart, filename: string, type: string) {
     const a = document.createElement("a");
     a.href = url;
     a.download = filename;
+    a.style.display = "none";
+    // Firefox and Safari can drop a download from a link that isn't on the
+    // page, or whose address is let go of straight away.
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function saveSceneFile(doc: SceneDoc) {
-    download(JSON.stringify(doc, null, 2), "scene.shapeshift.json", "application/json");
+// "Windmill farm!" -> "windmill-farm". Empty when nothing usable is left.
+export function slugify(title: string) {
+    return title
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 60)
+        .replace(/-+$/, "");
+}
+
+// A file name from the cloud scene's title, so downloads aren't all "scene".
+// The account store is loaded by then; importing it here lazily keeps this
+// file light for the places that only need the scene helpers.
+export async function exportName(extension: string) {
+    const { useAccount } = await import("../account/store");
+    return `${slugify(useAccount.getState().cloudTitle) || "shapeshift-scene"}.${extension}`;
+}
+
+export async function saveSceneFile(doc: SceneDoc) {
+    download(JSON.stringify(doc, null, 2), await exportName("shapeshift.json"), "application/json");
 }
 
 export function parseSceneFile(text: string): SceneDoc | null {
@@ -77,7 +102,7 @@ export async function exportGLB(doc: SceneDoc) {
     const { GLTFExporter } = await import("three/examples/jsm/exporters/GLTFExporter.js");
     const clip = animationClip(doc);
     const result = await new GLTFExporter().parseAsync(toThreeScene(doc), { binary: true, ...(clip ? { animations: [clip] } : {}) });
-    download(result as ArrayBuffer, "scene.glb", "model/gltf-binary");
+    download(result as ArrayBuffer, await exportName("glb"), "model/gltf-binary");
 }
 
 export async function importModel(file: File): Promise<SceneObject[]> {
@@ -155,5 +180,5 @@ export async function stlBuffer(doc: SceneDoc, { size, ids }: PrintOptions): Pro
 export async function exportSTL(doc: SceneDoc, options: PrintOptions) {
     track("export", "stl");
     const data = await stlBuffer(doc, options);
-    download(data.buffer as ArrayBuffer, "scene.stl", "model/stl");
+    download(data.buffer as ArrayBuffer, await exportName("stl"), "model/stl");
 }

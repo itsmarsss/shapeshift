@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import type { SceneDoc } from "@shapeshift/shared/scene/schema";
-import { toThreeScene } from "./io";
+import { slugify, toThreeScene } from "./io";
 
 describe("export", () => {
     it("exports lights pointing at their aim", () => {
@@ -106,5 +106,13 @@ describe("3D print export", () => {
         const box = await bounds(await stlBuffer(doc(), { size: 80 }));
         // From x = -3.5 to 3.5 is the longest side.
         expect(box.max.x - box.min.x).toBeCloseTo(80, 3);
+    });
+});
+
+describe("file names", () => {
+    it("turns a scene title into a file name", () => {
+        expect(slugify("Windmill farm!")).toBe("windmill-farm");
+        expect(slugify("  Café  Déjà vu ")).toBe("cafe-deja-vu");
+        expect(slugify("???")).toBe("");
     });
 });
