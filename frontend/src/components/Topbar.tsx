@@ -11,7 +11,6 @@ import {
     DotsThree,
     ArrowUUpLeft,
     ArrowUUpRight,
-    ChatCircle,
     ClockCounterClockwise,
     Camera,
     CircleNotch,
@@ -26,6 +25,7 @@ import {
     Printer,
     Shapes,
     SquaresFour,
+    Star,
     SignOut,
     Sparkle,
     UserCircle,
@@ -439,7 +439,7 @@ export function Topbar() {
         { label: "Settings", icon: <GearSix size={18} />, onClick: () => setShowSettings(true) },
         ...(signedIn
             ? [
-                  { label: plan === "pro" ? "Manage your plan" : "Upgrade to Pro", icon: <Sparkle size={18} />, onClick: () => location.assign("/pricing") },
+                  { label: plan === "pro" ? "Manage your plan" : "Upgrade to Pro", icon: <Star size={18} />, onClick: () => location.assign("/pricing") },
                   { label: "Sign out", icon: <SignOut size={18} />, onClick: () => void useAccount.getState().signOut() },
               ]
             : []),
@@ -509,7 +509,7 @@ export function Topbar() {
                     <SlidersHorizontal size={18} />
                 </IconButton>
                 <IconButton title="Assistant" $active={showChat} onClick={() => setShowChat(!showChat)} onPointerUp={dropFocusAfterPress}>
-                    <ChatCircle size={18} />
+                    <Sparkle size={18} />
                 </IconButton>
                 <Wide>
                     <IconButton title={`Settings (${shortcut(",")})`} onClick={() => setShowSettings(true)}>
