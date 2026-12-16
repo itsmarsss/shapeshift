@@ -2,13 +2,15 @@ import * as THREE from "three";
 import type { SceneDoc } from "@shapeshift/shared/scene/schema";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { toThreeScene } from "./io";
+import { withoutHidden } from "./visibility";
 
 let renderer: THREE.WebGLRenderer | null = null;
 let environment: THREE.Texture | null = null;
 
 // Renders a small picture of a scene from a three-quarter view, framed to fit.
 // One renderer is shared across calls, since browsers limit WebGL contexts.
-export function renderThumbnail(doc: SceneDoc, width = 320, height = 240): string | null {
+export function renderThumbnail(full: SceneDoc, width = 320, height = 240): string | null {
+    const doc = withoutHidden(full);
     try {
         renderer ??= new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
     } catch {

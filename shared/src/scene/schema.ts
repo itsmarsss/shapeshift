@@ -81,6 +81,10 @@ export const SceneObject = z.object({
     material: Material,
     group: z.string().min(1).optional(),
     hole: z.boolean().optional(),
+    // Set from the object list. Hidden objects are not drawn, exported or
+    // checked; locked ones can be picked only from the list and never dragged.
+    hidden: z.boolean().optional(),
+    locked: z.boolean().optional(),
 });
 export type SceneObject = z.infer<typeof SceneObject>;
 
@@ -293,6 +297,8 @@ export const Command = z.discriminatedUnion("type", [
         around: Target.optional().describe("circle: what to go around. The radius is how far the target is from its center now, so place one first, then array it"),
         radius: z.number().positive().max(100).optional().describe("circle without around: the circle's radius, centered where the target is now"),
     }),
+    z.object({ type: z.literal("hide"), targets: Targets, hidden: z.boolean().describe("true hides them, false shows them again") }),
+    z.object({ type: z.literal("lock"), targets: Targets, locked: z.boolean().describe("true locks them in place, false unlocks them") }),
     z.object({ type: z.literal("insert"), objects: z.array(SceneObject) }),
     z.object({ type: z.literal("clear") }),
 ]);

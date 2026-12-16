@@ -232,7 +232,7 @@ function applyToGroup(doc: SceneDoc, group: string, members: SceneObject[], cmd:
             const created: string[] = [];
             for (const o of members) {
                 const id = newId();
-                doc.objects.push({ ...copy(o), id, name: uniqueName(doc, o.name), group: name, position: add(o.position, offset) });
+                doc.objects.push({ ...copyObject(o), id, name: uniqueName(doc, o.name), group: name, position: add(o.position, offset) });
                 created.push(id);
             }
             return { ok: true, created };
@@ -259,6 +259,14 @@ export function uniqueName(doc: SceneDoc, base: string, self?: string): string {
 
 // Commands run inside Immer, where structuredClone can't copy a draft.
 const copy = <T>(value: T): T => structuredClone(isDraft(value) ? current(value) : value);
+
+// A copy of an object starts out shown and free to move, whatever the original was.
+function copyObject(o: SceneObject): SceneObject {
+    const made = copy(o);
+    delete made.hidden;
+    delete made.locked;
+    return made;
+}
 
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const mul = (a: Vec3, b: Vec3): Vec3 => [a[0] * b[0], a[1] * b[1], a[2] * b[2]];
@@ -501,7 +509,7 @@ function applyArray(doc: SceneDoc, cmd: Extract<Command, { type: "array" }>, new
         const name = group ? uniqueGroupName(doc, group) : null;
         for (const o of unit) {
             const id = newId();
-            const made: SceneObject = { ...copy(o), id, name: uniqueName(doc, o.name), ...(name ? { group: name } : {}) };
+            const made: SceneObject = { ...copyObject(o), id, name: uniqueName(doc, o.name), ...(name ? { group: name } : {}) };
             setMatrix(made, move.clone().multiply(objectMatrix(o)));
             doc.objects.push(made);
             created.push(id);
@@ -521,6 +529,18 @@ export function applyCommand(doc: SceneDoc, cmd: Command, newId: () => string): 
         for (const o of members) {
             if (cmd.hole) o.hole = true;
             else delete o.hole;
+        }
+        return { ok: true, created: [] };
+    }
+    if (cmd.type === "hide" || cmd.type === "lock") {
+        const units = resolveUnits(doc, cmd.targets);
+        if (typeof units === "string") return { ok: false, error: units };
+        const key = cmd.type === "hide" ? "hidden" : "locked";
+        const on = cmd.type === "hide" ? cmd.hidden : cmd.locked;
+        for (const o of units.flat()) {
+            // Left off rather than false, so saved scenes stay as they were.
+            if (on) o[key] = true;
+            else delete o[key];
         }
         return { ok: true, created: [] };
     }
@@ -631,7 +651,7 @@ export function applyCommand(doc: SceneDoc, cmd: Command, newId: () => string): 
         case "duplicate": {
             const id = newId();
             doc.objects.push({
-                ...copy(obj),
+                ...copyObject(obj),
                 id,
                 name: uniqueName(doc, obj.name),
                 position: add(obj.position, cmd.offset ?? [0.5, 0, 0.5]),
