@@ -75,11 +75,20 @@ export function restingAt(primitive: Primitive, x: number, z: number): Vec3 {
     return [x, restingPose(DEFAULT_GEOMETRY[primitive], 1).position[1], z];
 }
 
-export function freeSpot(doc: SceneDoc): [number, number] {
-    const spot = SPOTS.find(([px, pz]) =>
+// The free spot on the floor nearest the origin, or nearest `near` (where
+// the camera looks) when given. Spots stay on the same 1.5 m grid either way.
+export function freeSpot(doc: SceneDoc, near?: [number, number]): [number, number] {
+    let spots = SPOTS;
+    if (near) {
+        const cx = Math.round(near[0] / SPOT_STEP) * SPOT_STEP;
+        const cz = Math.round(near[1] / SPOT_STEP) * SPOT_STEP;
+        const far = ([x, z]: [number, number]) => Math.hypot(x - near[0], z - near[1]);
+        spots = SPOTS.map(([x, z]): [number, number] => [x + cx, z + cz]).sort((a, b) => far(a) - far(b) || b[0] - a[0] || b[1] - a[1]);
+    }
+    const spot = spots.find(([px, pz]) =>
         doc.objects.every((o) => Math.hypot(o.position[0] - px, o.position[2] - pz) >= SPOT_STEP * 0.8)
     );
-    return spot ?? [0, 0];
+    return spot ?? spots[0] ?? [0, 0];
 }
 
 export type CommandResult = { ok: true; created: string[] } | { ok: false; error: string };
@@ -235,11 +244,15 @@ function applyToGroup(doc: SceneDoc, group: string, members: SceneObject[], cmd:
 
 // `self` is left out of the names in use, so renaming a thing to its own
 // name keeps it.
+// A name that already ends in a number counts on from it, so a copy of
+// "Cone 7" is "Cone 8", not "Cone 7 2".
 export function uniqueName(doc: SceneDoc, base: string, self?: string): string {
     const taken = new Set([...doc.objects, ...doc.lights].filter((x) => x.id !== self).map((x) => x.name));
     if (!taken.has(base)) return base;
-    for (let i = 2; ; i++) {
-        const candidate = `${base} ${i}`;
+    const numbered = /^(.*\S)\s(\d+)$/.exec(base);
+    const stem = numbered ? numbered[1] : base;
+    for (let i = numbered ? Number(numbered[2]) + 1 : 2; ; i++) {
+        const candidate = `${stem} ${i}`;
         if (!taken.has(candidate)) return candidate;
     }
 }
