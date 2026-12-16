@@ -36,21 +36,25 @@ test('gives new visitors a first-steps checklist that ticks itself off', async (
   // Not on an empty screen, where the get-started card is.
   await expect(steps).toHaveCount(0)
   await page.getByRole('region', { name: 'Get started' }).getByRole('button', { name: 'Add a box' }).click()
-  await expect(steps).toContainText('0 of 5 done')
+  await expect(steps).toContainText('1 of 6 done')
 
   // Recoloring the box ticks off its step, wherever it was done from.
   await page.getByRole('button', { name: /^Color: #/ }).click()
   await page.getByRole('dialog', { name: 'Pick color' }).getByRole('button', { name: '#3e8ed0' }).click()
   await page.keyboard.press('Escape')
-  await expect(steps).toContainText('1 of 5 done')
+  await expect(steps).toContainText('2 of 6 done')
 
   // "Show me" points at what to use: here, the assistant's message box.
   await steps.getByRole('button', { name: 'Show me' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'and press Enter' })).toBeVisible()
+  // Typing goes straight into the box, not to the editor's shortcuts.
+  await expect(page.getByLabel('Message the assistant')).toBeFocused()
   await page.getByLabel('Message the assistant').fill('Build a snowman')
   await page.getByLabel('Message the assistant').press('Enter')
-  await expect(steps).toContainText('2 of 5 done')
   await expect(page.getByRole('status').filter({ hasText: 'and press Enter' })).toHaveCount(0)
+  // Local runs have no model, so the prompt fails, and a failed prompt isn't a tick.
+  await expect(page.getByRole('alert')).toBeVisible({ timeout: 30_000 })
+  await expect(steps).toContainText('2 of 6 done')
 
   // It can be dragged out of the way, by its header.
   const before = (await steps.boundingBox())!
@@ -60,7 +64,7 @@ test('gives new visitors a first-steps checklist that ticks itself off', async (
   await page.mouse.up()
   const after = (await steps.boundingBox())!
   expect(after.y).toBeLessThan(before.y - 150)
-  await expect(steps).toContainText('2 of 5 done')
+  await expect(steps).toContainText('2 of 6 done')
 
   await steps.getByTitle('Hide first steps').click()
   await expect(steps).toHaveCount(0)

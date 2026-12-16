@@ -8,7 +8,7 @@ import { hideGuide, useGuide } from "./guideStore";
 import { IconButton } from "./ui";
 
 // Draws the guide: a pulsing ring around its control and a note beside it.
-// Pressing the control, Escape or the note's X puts it away.
+// Pressing the control (or Enter in it), Escape or the note's X puts it away.
 
 const ping = keyframes`
     0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -83,7 +83,11 @@ export function Guide() {
             const el = find(guide.target);
             if (el && el.contains(e.target as Node)) hideGuide();
         };
-        const key = (e: KeyboardEvent) => e.key === "Escape" && hideGuide();
+        // Enter in a guided text box sends it, which is pressing the control too.
+        const key = (e: KeyboardEvent) => {
+            const el = find(guide.target);
+            if (e.key === "Escape" || (e.key === "Enter" && el && el.contains(e.target as Node))) hideGuide();
+        };
         window.addEventListener("pointerdown", press, true);
         window.addEventListener("keydown", key);
         return () => {
