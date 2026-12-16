@@ -1,5 +1,4 @@
 import { useEffect, useMemo } from "react";
-import { pulse } from "../ui/keyframes";
 import styled from "styled-components";
 import { Dialog } from "../account/Dialog";
 import { PRINT_TEMPLATES, TEMPLATES, buildTemplate, type Template } from "../scene/templates";
@@ -7,6 +6,7 @@ import { useThumbnails } from "../scene/useThumbnails";
 import { loadCsg, useCsg } from "../scene/csg";
 import { useUI } from "../ui/store";
 import { openTemplate } from "../ui/openTemplate";
+import { TemplateCard } from "./TemplateCard";
 
 const Note = styled.p`
     margin: 0 0 14px;
@@ -35,64 +35,6 @@ const Grid = styled.div`
     grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
     gap: 12px;
 `;
-
-const Card = styled.button`
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    overflow: hidden;
-    background: var(--bg);
-    text-align: left;
-    transition: border-color 0.12s ease, transform 0.12s ease;
-
-    &:hover {
-        border-color: var(--accent);
-        transform: translateY(-1px);
-    }
-    img,
-    .blank {
-        width: 100%;
-        aspect-ratio: 4 / 3;
-        display: block;
-        object-fit: cover;
-        background: var(--surface-raised);
-    }
-    // Pictures are drawn one after another when the dialog opens; a soft
-    // fade says one is on its way rather than missing.
-    .blank {
-        animation: ${pulse} 1.6s ease-in-out infinite;
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .blank {
-            animation: none;
-        }
-    }
-    div {
-        padding: 8px 10px 10px;
-    }
-    b {
-        display: block;
-        font-weight: 600;
-    }
-    small {
-        color: var(--text-muted);
-        font-size: 12px;
-    }
-`;
-
-function TemplateCard({ template, image, onPick }: { template: Template; image: string | null; onPick: () => void }) {
-    return (
-        <Card onClick={onPick}>
-            {image ? <img src={image} alt="" /> : <span className="blank" aria-hidden />}
-            <div>
-                <b>{template.name}</b>
-                <small>{template.blurb}</small>
-            </div>
-        </Card>
-    );
-}
 
 export function TemplatesDialog() {
     const setShow = useUI((s) => s.setShowTemplates);

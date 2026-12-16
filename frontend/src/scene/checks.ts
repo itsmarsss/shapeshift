@@ -13,7 +13,9 @@ import { worldBounds } from "../assistant/assistant";
 
 export type IssueKind = "floating" | "gap" | "sunken" | "overlap" | "missing";
 // below: for floating parts, the id of what they float over (none: the ground).
-export type Issue = { kind: IssueKind; ids: string[]; message: string; below?: string };
+// `move`: how far to shift every part in `ids` to fix it, for the problems
+// that moving fixes (floating, gap, sunken).
+export type Issue = { kind: IssueKind; ids: string[]; message: string; below?: string; move?: Vec3 };
 
 // Parts this close to meeting count as meeting another part (or the ground):
 // closer than a couple of centimeters doesn't show.
@@ -37,6 +39,12 @@ const tolerance = (a: Part, b?: Part) => Math.max(MIN_TOLERANCE, 0.02 * Math.min
 function gap(a: Part, b: Part) {
     const d = [0, 1, 2].map((i) => Math.max(0, a.min[i] - b.max[i], b.min[i] - a.max[i]));
     return Math.hypot(d[0], d[1], d[2]);
+}
+
+// The shortest shift that brings box a to touch box b.
+function toward(a: Part, b: Part): Vec3 {
+    const d = [0, 1, 2].map((i) => (a.min[i] > b.max[i] ? b.max[i] - a.min[i] : b.min[i] > a.max[i] ? b.min[i] - a.max[i] : 0));
+    return [d[0], d[1], d[2]];
 }
 
 function shared(a: Part, b: Part) {
@@ -114,18 +122,18 @@ export function checkScene(doc: SceneDoc, options: { only?: Iterable<string> } =
         const bottom = Math.min(...members.map((p) => p.min[1]));
 
         // Just short of a part of its own build: it was meant to meet it.
-        let near: { part: Part; by: number } | null = null;
+        let near: { part: Part; from: Part; by: number } | null = null;
         for (const m of members)
             for (const p of parts)
                 if (!cluster.includes(parts.indexOf(p)) && p.build === m.build && !p.build.startsWith("#")) {
                     const by = gap(m, p);
-                    if (by <= GAP_MAX && (!near || by < near.by)) near = { part: p, by };
+                    if (by <= GAP_MAX && (!near || by < near.by)) near = { part: p, from: m, by };
                 }
         const ids = members.map((p) => p.o.id);
         const group = members[0].o.group;
         const whole = group && parts.filter((p) => p.o.group === group).length === members.length ? `Group "${group}"` : names(members);
         if (near) {
-            issues.push({ kind: "gap", ids, message: `${whole} stops ${round(near.by)} m short of ${near.part.o.name} and isn't touching anything. Move it to meet ${near.part.o.name}.` });
+            issues.push({ kind: "gap", ids, move: toward(near.from, near.part), message: `${whole} stops ${round(near.by)} m short of ${near.part.o.name} and isn't touching anything. Move it to meet ${near.part.o.name}.` });
             continue;
         }
         // What's under it, to say how far to come down.
@@ -136,6 +144,7 @@ export function checkScene(doc: SceneDoc, options: { only?: Iterable<string> } =
             kind: "floating",
             ids,
             ...(below ? { below: below.o.id } : {}),
+            move: [0, -drop, 0],
             message: `${whole} floats ${round(drop)} m above ${below ? below.o.name : "the ground"}, touching nothing that holds it up. Lower it by ${round(drop)} m or attach it, unless it's meant to float.`,
         });
     }
@@ -146,7 +155,7 @@ export function checkScene(doc: SceneDoc, options: { only?: Iterable<string> } =
         const height = p.max[1] - p.min[1];
         const terrain = Math.min(p.max[0] - p.min[0], p.max[2] - p.min[2]) >= 3 * height;
         if (terrain || -p.min[1] <= Math.max(tolerance(p), SUNK * height) || !involves([p])) continue;
-        issues.push({ kind: "sunken", ids: [p.o.id], message: `${p.o.name} goes ${round(-p.min[1])} m below the ground. Raise it by that much.` });
+        issues.push({ kind: "sunken", ids: [p.o.id], move: [0, -p.min[1], 0], message: `${p.o.name} goes ${round(-p.min[1])} m below the ground. Raise it by that much.` });
     }
 
     // Overlap: separate builds colliding, or a part buried inside its own build.
