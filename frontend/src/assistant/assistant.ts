@@ -250,7 +250,7 @@ export function describeCommand(cmd: Command, doc: SceneDoc): string {
             return `Inserted ${cmd.objects.length} objects`;
         case "clear":
             return "Cleared the scene";
-        case "printScale":
-            return `Set it to print at ${round(cmd.mm)} mm a unit`;
+        case "forPrint":
+            return cmd.on ? "Made the scene for 3D printing" : "Made the scene not for 3D printing";
     }
 }

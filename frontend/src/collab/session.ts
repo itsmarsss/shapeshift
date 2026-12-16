@@ -148,7 +148,7 @@ function watchScene() {
         useScene.subscribe((state, prev) => {
             if (state.doc !== prev.doc && !applyingRemote) {
                 const diff = diffDocs(prev.doc, state.doc);
-                // The print size isn't shared in a room, so a change to only that sends nothing.
+                // Made for printing isn't shared in a room, so a change to only that sends nothing.
                 const ops = isEmptyDiff(diff) ? null : diffToOps(diff);
                 if (ops && !isEmptyOps(ops)) sendOps(ops);
             }

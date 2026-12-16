@@ -3,7 +3,7 @@ import { ArrowLineDown } from "@phosphor-icons/react";
 import { AXES, type Axis, type Geometry, type SceneObject } from "@shapeshift/shared/scene/schema";
 import { useScene } from "../scene/store";
 import { alignSelection, dropSelection, mirrorSelection, setSelectionHole } from "../scene/selection";
-import { UNIT_SCALE, useSettings } from "../settings/store";
+import { useLengthUnit } from "../ui/units";
 import { Button, FieldLabel, IconButton, Segment, Segmented } from "./ui";
 import { NumberInput, TextField } from "./NumberInput";
 import { Slider } from "./Slider";
@@ -54,8 +54,8 @@ const Roundness = styled.div`
 export function ShapeSection({ object }: { object: SceneObject }) {
     const run = useScene((s) => s.run);
     const endCoalesce = useScene((s) => s.endCoalesce);
-    const units = useSettings((s) => s.units);
-    const unit = UNIT_SCALE[units];
+    const length = useLengthUnit();
+    const unit = length.perUnit;
     const g = object.geometry;
     if (g.type === "mesh") return null;
     const values = g as unknown as Record<string, number | string>;
@@ -64,7 +64,7 @@ export function ShapeSection({ object }: { object: SceneObject }) {
 
     return (
         <div>
-            <FieldLabel>Size ({units})</FieldLabel>
+            <FieldLabel>Size ({length.label})</FieldLabel>
             <Fields>
                 {SHAPE_FIELDS[g.type].map((f) => (
                     <Sub key={f.key} $wide={f.kind === "text"}>
@@ -92,7 +92,7 @@ export function ShapeSection({ object }: { object: SceneObject }) {
                             <NumberInput
                                 label={f.label}
                                 value={(values[f.key] as number) * unit}
-                                step={units === "m" ? 0.05 : units === "cm" ? 1 : 5}
+                                step={length.size}
                                 min={0.0001 * unit}
                                 onCommit={endCoalesce}
                                 onChange={(v) => set(f.key, v / unit)}

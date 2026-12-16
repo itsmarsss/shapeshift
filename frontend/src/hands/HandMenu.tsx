@@ -17,7 +17,8 @@ type Item = { label: string; Icon: Icon | typeof ConeIcon | ComponentType<{ size
 function addShape(primitive: Primitive) {
     return ({ x, y }: { x: number; y: number }) => {
         const floor = floorPointAt(...windowToView(x, y));
-        useScene.getState().run({ type: "add", primitive, color: nextShapeColor(), ...(floor ? { position: restingAt(primitive, floor[0], floor[1]) } : {}) });
+        const { run, doc } = useScene.getState();
+        run({ type: "add", primitive, color: nextShapeColor(), ...(floor ? { position: restingAt(doc, primitive, floor[0], floor[1]) } : {}) });
     };
 }
 

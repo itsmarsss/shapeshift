@@ -5,7 +5,8 @@ import { PRINT_TEMPLATES, TEMPLATES, applyTemplate, findTemplate } from "./templ
 import { checkScene } from "./checks";
 import { loadCsg } from "./csg";
 import { cutGeometries } from "./holes";
-import { printableBounds, startingPrintSize } from "./io";
+import { parseSceneFile, printableBounds, startingPrintSize } from "./io";
+import { formatLength, lengthUnit } from "../ui/units";
 
 const s = () => useScene.getState();
 const named = (name: string) => s().doc.objects.find((o) => o.name === name)!;
@@ -43,9 +44,22 @@ describe("things to print", () => {
         applyTemplate(template);
         const { box } = printableBounds(s().doc);
         const size = box.getSize(box.min.clone());
-        const mm = startingPrintSize(Math.max(size.x, size.y, size.z), s().doc.printScale);
+        const mm = startingPrintSize(Math.max(size.x, size.y, size.z), s().doc.forPrint);
         expect(mm).toBeGreaterThanOrEqual(40);
         expect(mm).toBeLessThanOrEqual(120);
+    });
+
+    it.each(PRINT_TEMPLATES.map((t) => [t.name, t] as const))("%s shows its sizes in mm, the same size the print dialog starts at", (_, template) => {
+        applyTemplate(template);
+        expect(s().doc.forPrint).toBe(true);
+        // Whatever the Settings say, a scene made for printing reads in mm.
+        for (const units of ["m", "cm", "mm"] as const) {
+            const shown = lengthUnit(units, s().doc.forPrint);
+            const { box } = printableBounds(s().doc);
+            const size = box.getSize(box.min.clone());
+            const longest = Math.max(size.x, size.y, size.z);
+            expect(formatLength(longest, shown)).toBe(`${startingPrintSize(longest, s().doc.forPrint)} mm`);
+        }
     });
 
     it("opens the keychain with its name picked, ready to type over", () => {
@@ -54,13 +68,19 @@ describe("things to print", () => {
         expect(id).toBe(name.id);
         expect(s().selectedIds).toEqual([name.id]);
         expect(name.geometry.type).toBe("text");
-        // A 52 mm tag.
-        expect(startingPrintSize(5.2, s().doc.printScale)).toBe(52);
+        // A 52 mm tag, in the Details panel and the print dialog alike.
+        const tag = named("Tag");
+        expect(tag.geometry).toMatchObject({ type: "box", width: 0.52 });
+        expect(formatLength(0.52, lengthUnit("m", s().doc.forPrint))).toBe("52 mm");
+        expect(startingPrintSize(0.52, s().doc.forPrint)).toBe(52);
     });
 
     it("would notice a name lifted off the keychain", () => {
         applyTemplate(findTemplate("keychain")!);
-        s().run({ type: "transform", target: "Name", position: [0, 0.3, 0], relative: true });
+        s().run({ type: "transform", target: "Name", position: [0, 0.03, 0], relative: true });
+        // 3 mm up: just short of the tag.
+        expect(checkScene(s().doc).map((i) => i.kind)).toEqual(["gap"]);
+        s().run({ type: "transform", target: "Name", position: [0, 0.1, 0], relative: true });
         expect(checkScene(s().doc).map((i) => i.kind)).toEqual(["floating"]);
     });
 
@@ -73,22 +93,30 @@ describe("things to print", () => {
         await loadCsg();
         applyTemplate(findTemplate("keychain")!);
         const tag = named("Tag");
-        expect(tag.geometry).toMatchObject({ type: "box", radius: 1 });
+        expect(tag.geometry).toMatchObject({ type: "box", radius: 0.1 });
         const cut = cutGeometries(s().doc.objects).get(tag.id);
         expect(cut?.getAttribute("position").count).toBeGreaterThan(0);
     });
 
-    it("forgets the print size when the scene is cleared or another template opens, and undo brings it back", () => {
+    it("forgets made for printing when the scene is cleared or another template opens, and undo brings it back", () => {
         applyTemplate(findTemplate("coaster")!);
-        expect(s().doc.printScale).toBe(10);
+        expect(s().doc.forPrint).toBe(true);
         applyTemplate(findTemplate("snowman")!);
-        expect(s().doc.printScale).toBeUndefined();
+        expect(s().doc.forPrint).toBeUndefined();
         s().undo();
-        expect(s().doc.printScale).toBe(10);
+        expect(s().doc.forPrint).toBe(true);
         s().redo();
-        expect(s().doc.printScale).toBeUndefined();
+        expect(s().doc.forPrint).toBeUndefined();
         s().undo();
         s().run({ type: "clear" });
-        expect(s().doc.printScale).toBeUndefined();
+        expect(s().doc.forPrint).toBeUndefined();
+    });
+
+    it("still opens a scene saved with the old print scale", () => {
+        const saved = { ...emptyDoc(), objects: [], printScale: 10 };
+        const doc = parseSceneFile(JSON.stringify(saved));
+        expect(doc).not.toBeNull();
+        expect(doc && "printScale" in doc).toBe(false);
+        expect(doc?.forPrint).toBeUndefined();
     });
 });
