@@ -59,6 +59,12 @@ export type Turn = {
 export const countChanges = (turn: Turn) =>
     turn.items.reduce((n, item) => n + (item.kind === "activity" ? item.activities.filter((a) => a.changed).length : 0), 0);
 
+// This person's newest message that went to the model. Quick commands after a
+// failed reply don't take away its Retry.
+export function lastAsked(turns: Turn[]): Turn | undefined {
+    for (let i = turns.length - 1; i >= 0; i--) if (!turns[i].remote && !turns[i].local) return turns[i];
+}
+
 // Models offered by the server that aren't shown to people: they're for the
 // Model lab, and stop early too often for beginners.
 export const HIDDEN_MODELS: readonly string[] = ["gpt-oss"];
@@ -282,14 +288,14 @@ export const useAssistant = create<AssistantState>()((set, get) => {
                 finishedAt: Date.now(),
                 ...(entry ? { entry } : {}),
             };
+            get().forgetReset();
             set((s) => ({ turns: [...s.turns, turn] }));
             saveChat({ conversation, turns: get().turns.filter((t) => !t.remote) });
             return true;
         },
 
         retry: () => {
-            const local = get().turns.filter((t) => !t.remote);
-            const last = local[local.length - 1];
+            const last = lastAsked(get().turns);
             if (!last || last.status !== "error" || get().running || !context) return;
             patchTurn(last.id, () => ({ status: "running", error: undefined }));
             void drive(last.id);

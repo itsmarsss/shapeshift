@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyDoc, useScene } from "../scene/store";
-import { resetConversationForTests, setTransportForTests, useAssistant } from "./store";
+import { lastAsked, resetConversationForTests, setTransportForTests, useAssistant } from "./store";
 import { AgentError, type Transport } from "./transport";
 import { busyHelp, BUSY } from "./busy";
 
@@ -78,6 +78,20 @@ describe("when the assistant can't answer", () => {
         const turn = a().turns[0];
         expect(turn.error).toMatchObject({ code: "overloaded", retryable: true });
         expect(busyHelp(turn.error)).toEqual({ headline: BUSY });
+    });
+
+    it("can still retry a failed reply after a quick command", async () => {
+        transport.mockRejectedValueOnce(new AgentError("overloaded", "Model overloaded (529)"));
+        a().send("build a castle");
+        await vi.waitFor(() => expect(a().running).toBe(false));
+        a().send("add a ball");
+        expect(transport).toHaveBeenCalledTimes(1);
+        const failed = a().turns[0];
+        expect(lastAsked(a().turns)?.id).toBe(failed.id);
+        a().retry();
+        await vi.waitFor(() => expect(a().running).toBe(false));
+        expect(transport).toHaveBeenCalledTimes(2);
+        expect(a().turns[0].status).toBe("done");
     });
 
     it("keeps the quota's own words and says what still works", () => {

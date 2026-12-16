@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import styled from "styled-components";
 import { Button, TextButton } from "../ui";
 import { useScene, type SceneState } from "../../scene/store";
+import { useAssistant } from "../../assistant/store";
 import { fixChips, fixCommands, type FixChip } from "../../assistant/fixes";
 
 type Entry = SceneState["past"][number];
@@ -32,9 +33,12 @@ export function FixChips({ touched }: { touched: string[] }) {
     const doc = useDeferredValue(useScene((s) => s.doc));
     const chips = useMemo(() => fixChips(doc, touched), [doc, touched]);
     const top = useScene((s) => s.past[s.past.length - 1]);
+    // A reply still building would fold the fix into its own undo step.
+    const running = useAssistant((s) => s.running);
     const [fixed, setFixed] = useState<{ label: string; entry: Entry } | null>(null);
 
     function fix(chip: FixChip) {
+        if (useAssistant.getState().running) return;
         const scene = useScene.getState();
         const commands = fixCommands(scene.doc, touched, chip.kind);
         if (!commands.length) return;
@@ -48,7 +52,7 @@ export function FixChips({ touched }: { touched: string[] }) {
     return (
         <Row>
             {chips.map((chip) => (
-                <Chip key={chip.kind} title={chip.tip} onClick={() => fix(chip)}>
+                <Chip key={chip.kind} title={chip.tip} disabled={running} onClick={() => fix(chip)}>
                     {chip.label} · <b>Fix</b>
                 </Chip>
             ))}

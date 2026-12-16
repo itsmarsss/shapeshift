@@ -4,7 +4,7 @@ import { Avatar, Button } from "../ui";
 import { initials } from "../../ui/format";
 import { ArrowClockwise, ArrowCounterClockwise, Check, CircleNotch, Info, WarningCircle } from "@phosphor-icons/react";
 import { useScene } from "../../scene/store";
-import { countChanges, useAssistant, type Turn } from "../../assistant/store";
+import { countChanges, lastAsked, useAssistant, type Turn } from "../../assistant/store";
 import { useAccount } from "../../account/store";
 import { ActivityList } from "./ActivityList";
 import { Thinking } from "./Thinking";
@@ -205,6 +205,8 @@ export function TurnView({ turn, last, checks }: { turn: Turn; last: boolean; ch
     const running = useAssistant((s) => s.running);
     const changes = countChanges(turn);
     const mine = last && !turn.remote;
+    // A failed reply keeps its Retry and what still works, even after quick commands below it.
+    const failed = useAssistant((s) => !turn.remote && lastAsked(s.turns)?.id === turn.id);
     const quota = turn.error?.quota;
     const help = turn.status === "error" ? busyHelp(turn.error) : null;
     // A quick command that worked needs no words; one that couldn't says why.
@@ -271,15 +273,15 @@ export function TurnView({ turn, last, checks }: { turn: Turn; last: boolean; ch
                             {help?.headline ?? turn.error.message}
                             {help?.more && <More>{help.more}</More>}
                         </div>
-                        {mine && quota && <QuotaAction />}
-                        {mine && turn.error.retryable && (
+                        {failed && quota && <QuotaAction />}
+                        {failed && turn.error.retryable && (
                             <Action onClick={retry} disabled={running}>
                                 Retry
                             </Action>
                         )}
                     </Note>
                 )}
-                {help && mine && <BusyOptions />}
+                {help && failed && <BusyOptions />}
                 {checks && !turn.remote && turn.status !== "running" && turn.touched?.length ? <FixChips touched={turn.touched} /> : null}
                 {turn.local ? (
                     <Meta>
