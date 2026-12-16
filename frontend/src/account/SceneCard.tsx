@@ -9,6 +9,8 @@ import { api, type CloudScene } from "./api";
 import { embedCode } from "../viewer/embed";
 import { useAccount } from "./store";
 
+const UNTITLED = "Untitled scene";
+
 export const Grid = styled.div`
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
@@ -24,7 +26,7 @@ const Preview = styled.button`
     aspect-ratio: 4 / 3;
     border: 0;
     padding: 0;
-    background: linear-gradient(160deg, var(--surface-raised), var(--surface-hover));
+    background: var(--surface-raised);
     display: grid;
     place-items: center;
     color: var(--text-faint);
@@ -121,6 +123,25 @@ export function SceneCard({ scene, onOpen, index = 0 }: { scene: CloudScene; onO
     const [draft, setDraft] = useState(title);
     const [confirm, setConfirm] = useState(false);
     const [broken, setBroken] = useState(false);
+    // Explore only lists scenes with a real name, so a gallery of "Untitled
+    // scene" cards can't build up. Ticking it on one asks for a name first.
+    const [naming, setNaming] = useState(false);
+    const untitled = !title.trim() || title === UNTITLED;
+
+    function askForName() {
+        setDraft("");
+        setNaming(true);
+        setEditing(true);
+    }
+    async function finishName() {
+        setEditing(false);
+        const name = draft.trim();
+        const named = Boolean(name) && name !== UNTITLED;
+        if (named && name !== title) await renameScene(id, name);
+        if (naming && named) await setListed(id, true);
+        if (!named) setDraft(title);
+        setNaming(false);
+    }
 
     return (
         <Card $current={cloudId === id} style={{ "--i": index } as CSSProperties}>
@@ -133,12 +154,18 @@ export function SceneCard({ scene, onOpen, index = 0 }: { scene: CloudScene; onO
                         autoFocus
                         value={draft}
                         maxLength={80}
+                        aria-label="Scene name"
+                        placeholder="Name this scene"
                         onChange={(e) => setDraft(e.target.value)}
-                        onBlur={() => {
-                            setEditing(false);
-                            if (draft.trim() && draft !== title) void renameScene(id, draft.trim());
+                        onBlur={() => void finishName()}
+                        onKeyDown={(e) => {
+                            if (e.key === "Escape") {
+                                setDraft(title);
+                                setNaming(false);
+                                setEditing(false);
+                            }
+                            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
                         }}
-                        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
                     />
                 ) : (
                     <div>
@@ -178,8 +205,8 @@ export function SceneCard({ scene, onOpen, index = 0 }: { scene: CloudScene; onO
             )}
             {publicSlug && (
                 <Shared as="label" title="List it in the public Explore gallery, where anyone can see and remix it">
-                    <input type="checkbox" checked={Boolean(listed)} onChange={(e) => void setListed(id, e.target.checked)} />
-                    Show in Explore
+                    <input type="checkbox" checked={Boolean(listed) || naming} onChange={(e) => (e.target.checked && untitled ? askForName() : void setListed(id, e.target.checked))} />
+                    {naming ? "Name it to show it in Explore" : "Show in Explore"}
                 </Shared>
             )}
         </Card>

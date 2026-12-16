@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { pulse } from "../ui/keyframes";
 import styled from "styled-components";
 import { Cube, ShareNetwork } from "@phosphor-icons/react";
@@ -6,7 +6,8 @@ import { api, type ExploreScene } from "../account/api";
 import { SiteShell } from "../site/SiteShell";
 import { Action, Container, Empty, PageHead, SectionHead, TileArt, TileCaption, Tiles, tile } from "../site/parts";
 import { buildTemplate } from "../scene/templates";
-import { useThumbnails } from "../scene/useThumbnails";
+import { useCachedThumbnails } from "../site/thumbnails";
+import { ago } from "../ui/format";
 import { SAMPLES } from "./samples";
 
 const Card = styled.a`
@@ -43,6 +44,12 @@ const More = styled(Action).attrs({ as: "button", type: "button" })`
     padding: 0 20px;
 `;
 
+const MoreError = styled.p`
+    margin: 12px 0 0;
+    color: var(--text-muted);
+    text-align: center;
+`;
+
 function Thumb({ slug }: { slug: string }) {
     const [broken, setBroken] = useState(false);
     return <TileArt>{broken ? <Cube size={36} /> : <img src={api.publicThumbnailUrl(slug)} alt="" loading="lazy" onError={() => setBroken(true)} />}</TileArt>;
@@ -65,16 +72,26 @@ export default function ExplorePage() {
             .catch(() => setState("error"));
     }, []);
 
+    // One page at a time: a second press while one loads does nothing.
+    const [more, setMore] = useState<"idle" | "loading" | "error">("idle");
+    const busy = useRef(false);
     async function loadMore() {
-        if (next === null) return;
+        if (next === null || busy.current) return;
+        busy.current = true;
+        setMore("loading");
         const page = await api.explore(next).catch(() => null);
-        if (!page) return;
-        setScenes((s) => [...s, ...page.scenes]);
+        busy.current = false;
+        if (!page) return setMore("error");
+        setScenes((s) => {
+            const seen = new Set(s.map((x) => x.slug));
+            return [...s, ...page.scenes.filter((x) => !seen.has(x.slug))];
+        });
         setNext(page.next);
+        setMore("idle");
     }
 
-    const sampleDocs = useMemo(() => SAMPLES.map(buildTemplate), []);
-    const samplePictures = useThumbnails(sampleDocs);
+    const samples = useMemo(() => SAMPLES.map((s) => ({ id: `sample-${s.id}`, doc: buildTemplate(s) })), []);
+    const samplePictures = useCachedThumbnails(samples);
 
     return (
         <SiteShell page="explore">
@@ -92,7 +109,7 @@ export default function ExplorePage() {
                 <Tiles>
                     {SAMPLES.map((sample, i) => (
                         <Card key={sample.id} href={`/explore/${sample.id}`} style={{ "--i": i } as CSSProperties}>
-                            <TileArt>{samplePictures[i] ? <img src={samplePictures[i]!} alt="" /> : null}</TileArt>
+                            <TileArt aria-busy={!samplePictures[i]}>{samplePictures[i] ? <img src={samplePictures[i]!} alt="" /> : null}</TileArt>
                             <TileCaption>
                                 <b>{sample.name}</b>
                                 <small>{sample.blurb}</small>
@@ -103,7 +120,6 @@ export default function ExplorePage() {
 
                 <SectionHead>
                     <h2>From the community</h2>
-                    {scenes.length > 0 && <span>{scenes.length}</span>}
                 </SectionHead>
                 {state === "loading" && (
                     <Tiles aria-label="Loading scenes">
@@ -130,13 +146,18 @@ export default function ExplorePage() {
                                 <Thumb slug={s.slug} />
                                 <TileCaption>
                                     <b>{s.title}</b>
-                                    <small>{s.author ? `by ${s.author}` : "Shared scene"}</small>
+                                    <small>{s.author ? `by ${s.author}` : `Shared ${ago(s.publishedAt)}`}</small>
                                 </TileCaption>
                             </Card>
                         ))}
                     </Tiles>
                 )}
-                {next !== null && <More onClick={() => void loadMore()}>Show more</More>}
+                {next !== null && (
+                    <More onClick={() => void loadMore()} disabled={more === "loading"}>
+                        {more === "loading" ? "Loading…" : more === "error" ? "Try again" : "Show more"}
+                    </More>
+                )}
+                {more === "error" && <MoreError role="alert">Couldn't load more scenes.</MoreError>}
             </Container>
         </SiteShell>
     );

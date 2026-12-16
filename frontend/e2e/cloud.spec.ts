@@ -118,7 +118,10 @@ test('lists a scene in Explore only when its owner chooses to', async ({ page })
   await expect(dialog.getByText('Anyone with the link can view')).toBeVisible()
   // Sharing a link alone doesn't list it.
   expect(await listed()).toBe(before)
-  await dialog.getByLabel('Show in Explore').check()
+  // An untitled scene needs a name before it can be listed.
+  await dialog.getByLabel('Show in Explore').click()
+  await dialog.getByLabel('Scene name').fill('Box on show')
+  await dialog.getByLabel('Scene name').press('Enter')
   await expect.poll(listed).toBe(Math.min(before + 1, 24))
 
   await page.goto('/explore')
