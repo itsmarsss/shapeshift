@@ -4,7 +4,7 @@ import { diffDocs, isEmptyDiff } from "../scene/diff";
 import { useScene } from "../scene/store";
 import { parseSceneFile } from "../scene/io";
 import { emptyAnimation } from "@shapeshift/shared/scene/schema";
-import { diffToOps, opsToDiff, syncDiff } from "./ops";
+import { diffToOps, isEmptyOps, opsToDiff, syncDiff } from "./ops";
 import { ROOM_ID, ROOM_LIMITS, type ClientMessage, type Ops, type Peer, type RoomMessage, type ServerMessage, type SharedTurn, type VersionMeta } from "@shapeshift/shared/collab/protocol";
 
 export type CollabStatus = "off" | "connecting" | "live" | "reconnecting" | "error";
@@ -148,7 +148,9 @@ function watchScene() {
         useScene.subscribe((state, prev) => {
             if (state.doc !== prev.doc && !applyingRemote) {
                 const diff = diffDocs(prev.doc, state.doc);
-                if (!isEmptyDiff(diff)) sendOps(diffToOps(diff));
+                // The print size isn't shared in a room, so a change to only that sends nothing.
+                const ops = isEmptyDiff(diff) ? null : diffToOps(diff);
+                if (ops && !isEmptyOps(ops)) sendOps(ops);
             }
             if (state.selectedIds !== prev.selectedIds) {
                 clearTimeout(presenceTimer);

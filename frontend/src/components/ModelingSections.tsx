@@ -68,6 +68,7 @@ export function ShapeSection({ object }: { object: SceneObject }) {
                         {f.kind === "text" ? (
                             <TextField
                                 aria-label={f.label}
+                                data-guide={`shape-${f.key}`}
                                 value={String(values[f.key])}
                                 maxLength={100}
                                 onChange={(text) => set(f.key, text)}

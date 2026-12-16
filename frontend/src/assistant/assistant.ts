@@ -240,5 +240,7 @@ export function describeCommand(cmd: Command, doc: SceneDoc): string {
             return `Inserted ${cmd.objects.length} objects`;
         case "clear":
             return "Cleared the scene";
+        case "printScale":
+            return `Set it to print at ${round(cmd.mm)} mm a unit`;
     }
 }

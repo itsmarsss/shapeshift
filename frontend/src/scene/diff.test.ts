@@ -59,6 +59,17 @@ describe("entity history", () => {
         expect(merged.objects).toEqual([]);
         expect(applyDiff(b, diffDocs(a, b), "before")).toEqual(a);
     });
+
+    it("sets and clears the print size, and drops a change that comes back to where it began", () => {
+        const a = emptyDoc();
+        const b: SceneDoc = { ...a, printScale: 10 };
+        const set = diffDocs(a, b);
+        expect(set.printScale).toEqual({ before: undefined, after: 10 });
+        expect(applyDiff(a, set, "after").printScale).toBe(10);
+        expect("printScale" in applyDiff(b, set, "before")).toBe(false);
+        expect(mergeDiffs(set, diffDocs(b, a)).printScale).toBeUndefined();
+        expect(mergeDiffs(set, diffDocs(b, { ...b, printScale: 20 })).printScale).toEqual({ before: undefined, after: 20 });
+    });
 });
 
 function emptyBox(id: string) {
