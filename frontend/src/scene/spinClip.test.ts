@@ -111,6 +111,21 @@ describe("spinning clip", () => {
         expect(useRecording.getState().recording).toBe(false);
     });
 
+    it("leaves out a shape that was deleted during the clip", async () => {
+        fakeSession();
+        s().run({ type: "add", primitive: "box", name: "Box", position: [0, 0.5, 0] });
+        const id = s().selectedIds[0];
+        useScene.setState({ mode: "edit" });
+        // Someone else in the room deletes it partway through.
+        fakeBrowser((n) => n === 5 && s().run({ type: "remove", target: id }));
+        await recordSpinClip();
+        expect(s().doc.objects).toEqual([]);
+        expect(s().selectedIds).toEqual([]);
+        expect(s().selectedId).toBeNull();
+        // Editing points needs a shape, so it goes back to arranging.
+        expect(s().mode).toBe("object");
+    });
+
     it("cancels without saving", async () => {
         fakeBrowser((n) => n === 5 && cancelSpinClip());
         const session = fakeSession();

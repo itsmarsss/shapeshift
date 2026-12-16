@@ -37,8 +37,10 @@ test('cancels a spinning clip without saving it', async ({ page }) => {
 
 test('asks for a shape before making a clip of an empty scene', async ({ page }) => {
   await openEditor(page)
-  await fromFileMenu(page, 'Make a spinning clip')
-  const dialog = page.getByRole('dialog', { name: 'Make a spinning clip' })
-  await expect(dialog.getByRole('button', { name: 'Record clip' })).toBeDisabled()
-  await expect(dialog).toContainText('Add a shape first')
+  await page.getByRole('button', { name: 'File' }).click()
+  const item = page.getByRole('menuitem', { name: 'Make a spinning clip' })
+  await expect(item).toHaveAttribute('aria-disabled', 'true')
+  await expect(item).toContainText('Add a shape first')
+  await item.click()
+  await expect(page.getByRole('dialog', { name: 'Make a spinning clip' })).toHaveCount(0)
 })

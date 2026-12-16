@@ -63,7 +63,8 @@ export function closeSpinClip() {
 const frameAfter = () => new Promise<number>((r) => requestAnimationFrame(r));
 
 function paintBackdrop(ctx: CanvasRenderingContext2D, width: number, height: number) {
-    const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    // The same reading of the theme as Save image's backdrop.
+    const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
     const [middle, edge] = SCENE_BACKDROP_COLORS[theme];
     const glow = ctx.createRadialGradient(width / 2, height * 0.45, 0, width / 2, height * 0.45, Math.max(width, height) * 0.6);
     glow.addColorStop(0, middle);
@@ -163,8 +164,12 @@ export async function recordSpinClip() {
         session.stop();
         const s = useScene.getState();
         // Selection first, so going back to editing points finds its shape.
-        s.selectMany(before.selection);
-        s.setMode(before.mode);
+        // Someone in a live room may have deleted a shape meanwhile, so only
+        // shapes and lights that are still there come back.
+        const { objects, lights } = s.doc;
+        const still = before.selection.filter((id) => objects.some((o) => o.id === id) || lights.some((l) => l.id === id));
+        s.selectMany(still);
+        s.setMode(before.mode === "edit" && still.length === 0 ? "object" : before.mode);
         useRecording.setState({ recording: false });
     }
 
