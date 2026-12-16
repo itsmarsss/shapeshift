@@ -1,11 +1,11 @@
 import styled from "styled-components";
-import { AlignCenterHorizontal, AlignLeft, AlignRight, ArrowLineDown } from "@phosphor-icons/react";
+import { ArrowLineDown } from "@phosphor-icons/react";
 import { AXES, type Axis, type Geometry, type SceneObject } from "@shapeshift/shared/scene/schema";
 import { useScene } from "../scene/store";
 import { alignSelection, dropSelection, mirrorSelection, setSelectionHole } from "../scene/selection";
 import { UNIT_SCALE, useSettings } from "../settings/store";
-import { Button, FieldLabel, IconButton, Input, Segment, Segmented } from "./ui";
-import { NumberInput } from "./NumberInput";
+import { Button, FieldLabel, IconButton, Segment, Segmented } from "./ui";
+import { NumberInput, TextField } from "./NumberInput";
 
 type Field = { key: string; label: string; kind: "length" | "count" | "text"; min?: number; max?: number };
 
@@ -58,18 +58,18 @@ export function ShapeSection({ object }: { object: SceneObject }) {
 
     return (
         <div>
-            <FieldLabel>Shape ({units})</FieldLabel>
+            <FieldLabel>Size ({units})</FieldLabel>
             <Fields>
                 {SHAPE_FIELDS[g.type].map((f) => (
                     <Sub key={f.key} $wide={f.kind === "text"}>
                         {f.label}
                         {f.kind === "text" ? (
-                            <Input
+                            <TextField
                                 aria-label={f.label}
                                 value={String(values[f.key])}
                                 maxLength={100}
-                                onChange={(e) => e.target.value && set(f.key, e.target.value)}
-                                onBlur={endCoalesce}
+                                onChange={(text) => set(f.key, text)}
+                                onCommit={endCoalesce}
                             />
                         ) : f.kind === "count" ? (
                             <NumberInput
@@ -137,25 +137,41 @@ const Small = styled.span`
     font-size: 12px;
 `;
 
-const ALIGN = [
-    { to: "min", Icon: AlignLeft },
-    { to: "center", Icon: AlignCenterHorizontal },
-    { to: "max", Icon: AlignRight },
-] as const;
+type Side = "min" | "center" | "max";
 
-export function ArrangeSection({ canAlign }: { canAlign: boolean }) {
+// What lining up to each side means along each axis, in plain words.
+const ALIGN: Record<Axis, { to: Side; label: string; title: string }[]> = {
+    x: [
+        { to: "min", label: "Left", title: "Line up the left sides" },
+        { to: "center", label: "Center", title: "Line up the centers, left to right" },
+        { to: "max", label: "Right", title: "Line up the right sides" },
+    ],
+    y: [
+        { to: "min", label: "Bottom", title: "Line up the bottoms" },
+        { to: "center", label: "Middle", title: "Line up the middles, top to bottom" },
+        { to: "max", label: "Top", title: "Line up the tops" },
+    ],
+    z: [
+        { to: "min", label: "Back", title: "Line up the backs" },
+        { to: "center", label: "Middle", title: "Line up the middles, front to back" },
+        { to: "max", label: "Front", title: "Line up the fronts" },
+    ],
+};
+
+// `label` is off where the section header already says "Arrange".
+export function ArrangeSection({ canAlign, label = true }: { canAlign: boolean; label?: boolean }) {
     return (
         <div>
-            <FieldLabel>Arrange</FieldLabel>
+            {label && <FieldLabel>Arrange</FieldLabel>}
             {canAlign && (
                 <Rows style={{ marginBottom: 8 }}>
                     {AXES.map((axis) => (
                         <Line key={axis} style={{ display: "contents" }}>
                             <AxisName $axis={axis}>{axis.toUpperCase()}</AxisName>
-                            {ALIGN.map(({ to, Icon }) => (
-                                <IconButton key={to} style={{ width: "100%" }} title={`Align ${axis.toUpperCase()} ${to}`} onClick={() => alignSelection(axis, to)}>
-                                    <Icon size={16} />
-                                </IconButton>
+                            {ALIGN[axis].map(({ to, label, title }) => (
+                                <Button key={to} $variant="outline" $size="sm" style={{ width: "100%" }} title={title} onClick={() => alignSelection(axis, to)}>
+                                    {label}
+                                </Button>
                             ))}
                         </Line>
                     ))}
