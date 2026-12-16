@@ -87,15 +87,15 @@ const Bar = styled.div`
 
 // On phones the empty middle of the bar says which scene this is and that
 // it's saved.
+// It always takes the middle grid cell, so the buttons stay on the right;
+// only what's inside is hidden on bigger screens.
 const Title = styled.div`
-    display: none;
     min-width: 0;
     text-align: center;
     line-height: 1.2;
 
     b,
     small {
-        display: block;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -108,12 +108,21 @@ const Title = styled.div`
         font-size: 11px;
     }
 
+    > * {
+        display: none;
+    }
     @media ${COMPACT} {
-        display: block;
+        b,
+        small {
+            display: block;
+        }
     }
     // Too narrow to say anything useful between the buttons.
     @media (max-width: 400px) {
-        display: none;
+        b,
+        small {
+            display: none;
+        }
     }
 `;
 
@@ -409,7 +418,7 @@ export function Topbar() {
     // On phones everything is in here, in groups. Hand control comes first:
     // it's what ShapeShift is about.
     const menuItems: MenuEntry[] = [
-        { label: handsOn ? "Turn off hand control" : handStatus === "error" ? "Try hand control again" : "Hand control", icon: <Hand size={18} />, onClick: () => setHands(!handsOn), active: handsOn },
+        { label: handStatus === "error" ? "Try hand control again" : "Hand control", icon: <Hand size={18} />, onClick: () => setHands(!handsOn), active: handsOn },
         "-",
         ...(signedIn
             ? [
