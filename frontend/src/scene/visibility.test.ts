@@ -7,6 +7,9 @@ import { selectAll, setHidden, setLocked, showAll } from "./selection";
 import { printableBounds, stlBuffer, toThreeScene } from "./io";
 import { checkScene } from "./checks";
 import { describeCommand, describeObject } from "../assistant/assistant";
+import { ClientMessage } from "@shapeshift/shared/collab/protocol";
+import { diffDocs } from "./diff";
+import { diffToOps } from "../collab/ops";
 
 const s = () => useScene.getState();
 const get = (name: string) => s().doc.objects.find((o) => o.name === name)!;
@@ -86,6 +89,25 @@ describe("hide and lock commands", () => {
         s().run({ type: "lock", targets: ["Ball"], locked: true });
         const parsed = SceneDoc.parse(JSON.parse(JSON.stringify(s().doc)));
         expect(parsed.objects.find((o) => o.name === "Ball")).toMatchObject({ hidden: true, locked: true });
+    });
+
+    it("syncs to a live room, turning off as well as on", () => {
+        const sent = (before: SceneDoc) => {
+            const ops = diffToOps(diffDocs(before, s().doc));
+            // The room checks every message against the shared schema.
+            const parsed = ClientMessage.parse({ type: "ops", id: "1", ops });
+            if (parsed.type !== "ops") throw new Error("not ops");
+            return parsed.ops.objects.upsert.map((u) => u.entity);
+        };
+        let before = s().doc;
+        s().run({ type: "hide", targets: ["Ball"], hidden: true });
+        s().run({ type: "lock", targets: ["Ball"], locked: true });
+        expect(sent(before)).toMatchObject([{ name: "Ball", hidden: true, locked: true }]);
+        before = s().doc;
+        s().run({ type: "hide", targets: ["Ball"], hidden: false });
+        const [ball] = sent(before);
+        expect(ball).not.toHaveProperty("hidden");
+        expect(ball.locked).toBe(true);
     });
 
     it("reads well in the activity list and tells the assistant", () => {
