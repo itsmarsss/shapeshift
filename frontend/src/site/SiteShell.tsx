@@ -12,7 +12,7 @@ import { drop } from "../ui/motion";
 
 const SignInDialog = lazy(() => import("../account/SignInDialog"));
 
-export type SitePage = "landing" | "home" | "explore" | "pricing" | "admin";
+export type SitePage = "landing" | "home" | "explore" | "pricing" | "admin" | "notfound";
 
 const Page = styled.div`
     // The editor turns off page scrolling, so pages scroll inside themselves.

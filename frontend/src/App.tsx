@@ -11,6 +11,7 @@ const ExplorePage = lazy(() => import('./explore/ExplorePage'))
 const LandingPage = lazy(() => import('./landing/LandingPage'))
 const AdminPage = lazy(() => import('./admin/AdminPage'))
 const LabRun = lazy(() => import('./lab/LabRun'))
+const NotFound = lazy(() => import('./site/NotFound'))
 
 function App() {
   const path = location.pathname.replace(/\/$/, '')
@@ -23,6 +24,9 @@ function App() {
   const front = path === '' && !location.search
   const home = front && seemsSignedIn()
   const landing = front && !home
+  // The editor lives at /edit. The bare front page with something extra, such
+  // as ?room=, still opens it for links made before the move.
+  const editor = path === '/edit' || (path === '' && Boolean(location.search))
   return (
     <ErrorBoundary>
       {share ? (
@@ -61,8 +65,12 @@ function App() {
         <Suspense fallback={null}>
           <WaitlistPage />
         </Suspense>
-      ) : (
+      ) : editor ? (
         <Layout />
+      ) : (
+        <Suspense fallback={null}>
+          <NotFound />
+        </Suspense>
       )}
     </ErrorBoundary>
   )
