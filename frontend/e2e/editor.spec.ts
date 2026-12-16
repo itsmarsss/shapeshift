@@ -494,7 +494,7 @@ test('shows a bar for the selected shape while the inspector is closed', async (
   await page.getByTitle('Add box').click()
   const bar = page.getByRole('toolbar', { name: 'Selected shape' })
   await expect(bar).toHaveCount(0)
-  await page.getByTitle('Inspector').click()
+  await page.getByTitle('Details').click()
   await expect(bar).toBeVisible()
   await bar.getByTitle('Duplicate').click()
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('shapeshift-scene') ?? '{"objects":[]}').objects.length)).toBe(2)
@@ -525,19 +525,19 @@ test('rearranges panels by dragging them into columns, stacks and tabs', async (
   const assistant = (await page.getByRole('dialog', { name: 'Assistant' }).boundingBox())!
   await carry({ x: assistant.x + 60, y: assistant.y + 20 }, { x: 140, y: 260 })
   const tabs = page.getByRole('tablist', { name: 'Panels' })
-  await expect(tabs.getByRole('tab')).toHaveText(['Inspector', 'Assistant'])
+  await expect(tabs.getByRole('tab')).toHaveText(['Details', 'Assistant'])
   // With nothing left on the right, the view takes the room.
   await expect.poll(async () => {
     const view = (await page.locator('canvas').first().boundingBox())!
     return view.x + view.width
   }).toBeGreaterThan(1430)
-  await tabs.getByRole('tab', { name: 'Inspector' }).click()
+  await tabs.getByRole('tab', { name: 'Details' }).click()
   await expect(page.getByRole('dialog', { name: 'Assistant' })).toBeHidden()
 
   // The layout is remembered.
   await page.reload()
   await page.getByTitle('Add box').click()
-  await expect(page.getByRole('tablist', { name: 'Panels' }).getByRole('tab')).toHaveText(['Inspector', 'Assistant'])
+  await expect(page.getByRole('tablist', { name: 'Panels' }).getByRole('tab')).toHaveText(['Details', 'Assistant'])
 })
 
 test('docks panels in rows along the top and bottom of the screen', async ({ page }) => {

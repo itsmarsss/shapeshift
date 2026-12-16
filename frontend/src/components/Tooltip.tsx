@@ -21,7 +21,7 @@ const ABOUT = new Map<string, string>([
     ["Turn on hand control", "Control the editor with your hands through the camera"],
     ["Turn off hand control", "Stops the camera and hand tracking"],
     ["Try hand control again", "Asks for the camera again and starts hand tracking"],
-    ["Inspector", "Size, colour and material of what's selected"],
+    ["Details", "Size, color and material of what's selected"],
     ["Assistant", "Describe what to build or change, by typing or out loud"],
     ["Settings", "Look, controls, hand tracking and your data"],
     ["Drag to turn the view", "Drag to orbit, or click a face to look from that side"],

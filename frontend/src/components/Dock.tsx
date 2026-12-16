@@ -9,7 +9,7 @@ import { IconButton } from "./ui";
 // panels, handles to resize columns, rows and stacks, and while a panel is being
 // dragged, where it can go.
 
-const PANEL_NAMES: Record<DockPanelId, string> = { inspector: "Inspector", assistant: "Assistant", chat: "Room chat", history: "History" };
+const PANEL_NAMES: Record<DockPanelId, string> = { inspector: "Details", assistant: "Assistant", chat: "Room chat", history: "History" };
 const PANEL_ICONS = { inspector: SlidersHorizontal, assistant: Sparkle, chat: ChatsCircle, history: ClockCounterClockwise };
 
 export function DockToggle({ id }: { id: DockPanelId }) {

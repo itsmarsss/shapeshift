@@ -505,7 +505,7 @@ export function Topbar() {
                         <span>Hands</span>
                     </HandsButton>
                 </Wide>
-                <IconButton title="Inspector" $active={showInspector} onClick={toggleInspector} onPointerUp={dropFocusAfterPress}>
+                <IconButton title="Details" $active={showInspector} onClick={toggleInspector} onPointerUp={dropFocusAfterPress}>
                     <SlidersHorizontal size={18} />
                 </IconButton>
                 <IconButton title="Assistant" $active={showChat} onClick={() => setShowChat(!showChat)} onPointerUp={dropFocusAfterPress}>
