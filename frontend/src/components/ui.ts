@@ -230,6 +230,14 @@ export const IconButton = styled.button<{ $active?: boolean; $size?: number }>`
     }
 `;
 
+// For one-press toolbar buttons: a press by mouse, pen or finger lets go of
+// focus afterwards, so Space (peek at the preview) and Enter reach the editor
+// instead of pressing the button again, and no stray focus ring shows up on
+// the next shortcut. Keyboard presses keep focus. Spread as `onPointerUp`.
+export function dropFocusAfterPress(e: { pointerType: string; currentTarget: HTMLElement }) {
+    if (e.pointerType) e.currentTarget.blur();
+}
+
 export const Segmented = styled.div`
     display: inline-flex;
     padding: 2px;

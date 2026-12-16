@@ -23,7 +23,7 @@ import { addShape } from "../scene/selection";
 import { insertLibraryItem, libraryPreview, LIBRARY } from "../scene/library";
 import { useThumbnails } from "../scene/useThumbnails";
 import { PRIMITIVES, type LightType, type Primitive } from "@shapeshift/shared/scene/schema";
-import { fadeEdges, IconButton } from "./ui";
+import { dropFocusAfterPress, fadeEdges, IconButton } from "./ui";
 import { useScrollEdges } from "../ui/hooks";
 import { COMPACT } from "../ui/compact";
 import { useTools, type Tool } from "../viewport/tools";
@@ -75,7 +75,7 @@ const Rail = styled.div`
 
 // A rail button: the icon with its name under it, so nobody has to guess
 // what a picture means. Phones keep just the icons, in a row.
-const RailButton = styled(IconButton)`
+const RailButton = styled(IconButton).attrs({ onPointerUp: dropFocusAfterPress })`
     width: 54px;
     height: 46px;
     flex-direction: column;

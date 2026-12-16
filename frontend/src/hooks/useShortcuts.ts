@@ -16,6 +16,12 @@ function onControl(target: EventTarget | null) {
     return !!(target as HTMLElement | null)?.closest?.("button, a, [role='button'], [role='tab'], summary");
 }
 
+// A dialog is open over the editor (every Modal is aria-modal). Its keys are
+// its own: number keys mustn't add shapes behind it, nor Delete remove them.
+function dialogOpen() {
+    return !!document.querySelector("[role='dialog'][aria-modal='true']");
+}
+
 function isTyping(target: EventTarget | null) {
     const el = target as HTMLElement | null;
     return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
@@ -36,7 +42,7 @@ export function useShortcuts() {
                 ui.setShowSettings(true);
                 return;
             }
-            if (isTyping(e.target) || ui.showSettings || ui.showOnboarding) return;
+            if (isTyping(e.target) || ui.showSettings || ui.showOnboarding || dialogOpen()) return;
 
             // Arrow keys nudge the selection along the floor, one snap step
             // (or a tenth of a metre), ten times that with Shift. With Alt, up
