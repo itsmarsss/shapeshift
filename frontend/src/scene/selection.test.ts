@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { emptyDoc, useScene } from "./store";
-import { addShape, duplicateSelection, groupSelection, selectedGroup, SHAPE_COLORS } from "./selection";
+import { addShape, dropToFloor, duplicateSelection, groupSelection, removeSelection, selectedGroup, SHAPE_COLORS, stopIfLocked } from "./selection";
+import { useToast } from "../ui/toast";
 import { DEFAULT_MATERIAL } from "./commands";
 
 const s = () => useScene.getState();
@@ -40,5 +41,33 @@ describe("selection", () => {
         groupSelection();
         groupSelection();
         expect(s().doc.objects.map((o) => o.group)).toEqual(["Group", "Group"]);
+    });
+
+    it("leaves locked things alone when deleting, and says so", () => {
+        const [box, sphere] = s().doc.objects.map((o) => o.id);
+        s().run({ type: "lock", targets: [box], locked: true }, { select: false });
+        s().selectMany([box, sphere]);
+        useToast.getState().dismiss();
+        removeSelection();
+        expect(s().doc.objects.map((o) => o.id)).toEqual([box]);
+        expect(useToast.getState().toast?.text).toBe("It's locked. Unlock it in the list to change it.");
+    });
+
+    it("stops keys while anything selected is locked", () => {
+        const [box, sphere] = s().doc.objects.map((o) => o.id);
+        useToast.getState().dismiss();
+        expect(stopIfLocked()).toBe(false);
+        expect(useToast.getState().toast).toBeNull();
+        s().run({ type: "lock", targets: [box, sphere], locked: true }, { select: false });
+        s().selectMany([box, sphere]);
+        expect(stopIfLocked()).toBe(true);
+        expect(useToast.getState().toast?.text).toBe("Some are locked. Unlock them in the list to change them.");
+    });
+
+    it("says whether dropping to the floor moved anything", () => {
+        const [box] = s().doc.objects.map((o) => o.id);
+        s().run({ type: "transform", target: box, position: [0, 2, 0], relative: true }, { select: false });
+        expect(dropToFloor([[box]])).toBe(true);
+        expect(dropToFloor([[box]])).toBe(false);
     });
 });
