@@ -86,7 +86,7 @@ test('keyframes the selection on the timeline', async ({ page }) => {
   await openEditor(page)
   await page.getByTitle('Add sphere').click()
   await page.getByTitle('Animation timeline').click()
-  await expect(page.getByText(/press Keyframe/)).toBeVisible()
+  await expect(page.getByText(/Keyframe to save this pose/)).toBeVisible()
   await page.getByRole('button', { name: 'Keyframe', exact: true }).click()
   await expect(page.getByTitle('Keyframe at 0s')).toBeVisible()
 })
