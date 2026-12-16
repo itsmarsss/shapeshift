@@ -221,11 +221,29 @@ const FileMenu = styled(Menu)`
     > button {
         height: 40px;
     }
+    // A row that can't be used yet stays in its place, greyed, saying why.
+    > button[aria-disabled="true"] {
+        color: var(--text-disabled);
+        cursor: default;
+    }
+    > button[aria-disabled="true"]:hover {
+        background: transparent;
+    }
+    > button > span {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.25;
+    }
+    > button small {
+        color: var(--text-muted);
+        font-size: 11px;
+    }
 `;
 
 // A row of a menu, or "-" for a thin line between groups. Rows that switch
-// something on and off give `active`.
-type MenuItem = { label: string; icon: React.ReactNode; onClick: () => void; active?: boolean };
+// something on and off give `active`. A row that can't be used right now
+// gives `disabled` and a `hint` saying why, shown under its name.
+type MenuItem = { label: string; icon: React.ReactNode; onClick: () => void; active?: boolean; disabled?: boolean; hint?: string };
 type MenuEntry = MenuItem | "-";
 
 const MenuButton = styled.button`
@@ -298,8 +316,11 @@ function MoreMenu({ items, label }: { items: MenuEntry[]; label?: string }) {
                                     type="button"
                                     role={item.active === undefined ? "menuitem" : "menuitemcheckbox"}
                                     aria-checked={item.active}
+                                    // Still focusable, so the arrow keys reach it and its hint is read out.
+                                    aria-disabled={item.disabled || undefined}
                                     tabIndex={-1}
                                     onClick={(e) => {
+                                        if (item.disabled) return;
                                         setOpen(false);
                                         // Chosen with the keyboard: focus goes back to the menu's button.
                                         if (e.detail === 0) trigger.current?.focus();
@@ -307,7 +328,14 @@ function MoreMenu({ items, label }: { items: MenuEntry[]; label?: string }) {
                                     }}
                                 >
                                     {item.icon}
-                                    {item.label}
+                                    {item.hint ? (
+                                        <span>
+                                            {item.label}
+                                            <small>{item.hint}</small>
+                                        </span>
+                                    ) : (
+                                        item.label
+                                    )}
                                 </button>
                             ),
                         )}
@@ -388,6 +416,9 @@ export function Topbar() {
     }
 
     const compact = useCompact();
+    // An empty scene would download an empty model or a blank picture.
+    const empty = useScene((s) => s.doc.objects.length === 0);
+    const needsShapes = empty ? { disabled: true, hint: "Add a shape first" } : {};
     const fileItems: MenuEntry[] = [
         {
             label: "New scene",
@@ -404,8 +435,8 @@ export function Topbar() {
         { label: "Download scene file", icon: <FloppyDisk size={18} />, onClick: () => saveSceneFile(useScene.getState().doc) },
         { label: "Import model", icon: <TrayArrowDown size={18} />, onClick: () => importRef.current?.click() },
         "-",
-        { label: "Save image", icon: <Camera size={18} />, onClick: saveImage },
-        { label: "Download for other 3D apps (.glb)", icon: <Export size={18} />, onClick: () => exportGLB(useScene.getState().doc) },
+        { label: "Save image", icon: <Camera size={18} />, onClick: saveImage, ...needsShapes },
+        { label: "Download for other 3D apps (.glb)", icon: <Export size={18} />, onClick: () => exportGLB(useScene.getState().doc), ...needsShapes },
         { label: "Export for 3D printing", icon: <Printer size={18} />, onClick: () => setPrinting(true) },
         "-",
         { label: "Explore shared scenes", icon: <Compass size={18} />, onClick: () => location.assign("/explore") },
