@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { SceneDoc, type Geometry } from "@shapeshift/shared/scene/schema";
-import { booleanGeometry, boxRoundness, buildGeometry, localBounds, maxBoxRadius, withBoxRoundness } from "./geometry";
+import { booleanGeometry, boxRoundness, buildGeometry, editableMesh, localBounds, maxBoxRadius, withBoxRoundness } from "./geometry";
 import { cutGeometries, solidMeshes } from "./holes";
 import { loadCsg } from "./csg";
 import { stlBuffer, toThreeScene } from "./io";
@@ -73,7 +73,7 @@ describe("rounded boxes", () => {
     ] as const)("rounds a thin plate's corners past its thickness, %s", (_, g, along) => {
         const geometry = buildGeometry(g);
         const size = localBounds(g).getSize(new THREE.Vector3());
-        expect([size.x, size.y, size.z].map((v) => Math.round(v * 1e3) / 1e3)).toEqual([g.width, g.height, g.depth]);
+        expect([size.x, size.y, size.z].map((v) => Math.round(v * 1e5) / 1e5)).toEqual([g.width, g.height, g.depth]);
         expect(volume(geometry)).toBeGreaterThan(0);
         // The corners seen from the big face are cut back by the radius...
         expect(reachesCorner(geometry, size, along, 0.1)).toBe(false);
@@ -123,6 +123,17 @@ describe("rounded boxes", () => {
         const result = booleanGeometry("subtract", get("Plate"), get("Pin"));
         expect(result?.geometry.type).toBe("mesh");
         expect(result!.geometry.type === "mesh" && result!.geometry.indices.length).toBeGreaterThan(0);
+    });
+    it.each([
+        ["a cube", box(1, 1, 1, 0.2)],
+        ["a thin plate", box(5.2, 0.3, 2, 1)],
+    ] as const)("gives %s a handful of points to edit, at its full size", (_, g) => {
+        const mesh = editableMesh(g);
+        // About as many as a ball has, not the hundreds it's drawn with.
+        expect(mesh.positions.length / 3).toBeLessThan(200);
+        const size = new THREE.Box3().setFromArray(mesh.positions).getSize(new THREE.Vector3());
+        // Within a hair: the coarse bevel bulges a little at the corners.
+        [g.width, g.height, g.depth].forEach((side, i) => expect(size.getComponent(i)).toBeCloseTo(side, 2));
     });
 });
 

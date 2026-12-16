@@ -105,30 +105,37 @@ export function withBoxRoundness(g: Extract<Geometry, { type: "box" }>, roundnes
 // A box with rounded edges and corners. Every edge rounds by the radius, up to
 // half the thinnest side; past that (a coaster, a keychain), the corners of
 // the big faces keep rounding while the rim stays as round as it can be.
-function roundedBox(width: number, height: number, depth: number, radius: number) {
+// `coarse` builds fewer points, for editing points by hand.
+function roundedBox(width: number, height: number, depth: number, radius: number, coarse = false) {
     const sizes = [width, height, depth];
     const r = Math.min(radius, maxBoxRadius({ width, height, depth }));
     const thin = sizes.indexOf(Math.min(...sizes));
     const rim = Math.min(r, sizes[thin] / 2);
-    const corner = r - rim;
-    if (corner < 1e-6 * r) return new RoundedBoxGeometry(width, height, depth, 5, r);
+    if (r - rim < 1e-6 * r) return new RoundedBoxGeometry(width, height, depth, coarse ? 2 : 5, r);
 
-    // A rounded rectangle, rim-sized smaller all round, extruded across the thin
-    // side with a round bevel that grows it back out.
+    // A rounded rectangle, smaller all round, extruded across the thin side
+    // with a round bevel that grows it back out to full size. A sliver of
+    // straight wall keeps the sides from folding flat when the rim is fully round.
+    const wall = Math.max(sizes[thin] - 2 * rim, sizes[thin] * 1e-3);
+    const bevel = (sizes[thin] - wall) / 2;
+    const corner = r - bevel;
     const [a, b] = [0, 1, 2].filter((i) => i !== thin);
-    const ha = sizes[a] / 2 - rim;
-    const hb = sizes[b] / 2 - rim;
+    const ha = sizes[a] / 2 - bevel;
+    const hb = sizes[b] / 2 - bevel;
     const shape = new THREE.Shape();
     shape.moveTo(ha, hb - corner);
     shape.absarc(ha - corner, hb - corner, corner, 0, Math.PI / 2, false);
     shape.absarc(-ha + corner, hb - corner, corner, Math.PI / 2, Math.PI, false);
     shape.absarc(-ha + corner, -hb + corner, corner, Math.PI, (Math.PI * 3) / 2, false);
     shape.absarc(ha - corner, -hb + corner, corner, (Math.PI * 3) / 2, Math.PI * 2, false);
-    // A sliver of straight wall keeps the sides from folding flat when the rim
-    // is fully round.
-    const wall = Math.max(sizes[thin] - 2 * rim, sizes[thin] * 1e-3);
-    const bevel = (sizes[thin] - wall) / 2;
-    const geometry = new THREE.ExtrudeGeometry(shape, { depth: wall, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 4, curveSegments: 8 });
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+        depth: wall,
+        bevelEnabled: true,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelSegments: coarse ? 2 : 4,
+        curveSegments: coarse ? 3 : 8,
+    });
     geometry.clearGroups();
     centered(geometry);
     // The shape was drawn across x and y and pushed out along z: turn those
@@ -200,7 +207,7 @@ export function buildGeometry(g: Geometry): THREE.BufferGeometry {
 function buildEditGeometry(g: Exclude<Geometry, { type: "mesh" }>): THREE.BufferGeometry {
     switch (g.type) {
         case "box":
-            return g.radius ? buildGeometry(g) : new THREE.BoxGeometry(g.width, g.height, g.depth);
+            return g.radius ? roundedBox(g.width, g.height, g.depth, g.radius, true) : new THREE.BoxGeometry(g.width, g.height, g.depth);
         case "sphere":
             return new THREE.SphereGeometry(g.radius, 16, 10);
         case "cylinder":
