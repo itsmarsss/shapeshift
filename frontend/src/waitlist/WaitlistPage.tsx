@@ -53,7 +53,7 @@ const Form = styled.form`
         font-size: 15px;
         border: 0;
         border-radius: var(--radius);
-        background: var(--accent);
+        background: var(--accent-fill);
         color: var(--accent-text);
         font-weight: 600;
         white-space: nowrap;

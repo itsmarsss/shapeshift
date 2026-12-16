@@ -151,14 +151,14 @@ const Editor = styled.a`
     display: inline-flex;
     align-items: center;
     border-radius: 10px;
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--accent-text);
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
 
     &:hover {
-        background: var(--accent-hover);
+        opacity: 0.9;
     }
     .short {
         display: none;

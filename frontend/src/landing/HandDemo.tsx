@@ -100,8 +100,8 @@ const Button = styled.button`
     height: 48px;
     padding: 0 22px;
     border-radius: 12px;
-    border: 1px solid var(--accent);
-    background: var(--accent);
+    border: 1px solid var(--accent-fill);
+    background: var(--accent-fill);
     color: var(--accent-text);
     font-size: 15px;
     font-weight: 700;
@@ -165,8 +165,8 @@ const Bar = styled.div`
         white-space: nowrap;
     }
     a {
-        background: var(--accent);
-        border-color: var(--accent);
+        background: var(--accent-fill);
+        border-color: var(--accent-fill);
         color: var(--accent-text);
     }
 `;

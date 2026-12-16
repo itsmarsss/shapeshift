@@ -69,7 +69,7 @@ const Ask = styled.form`
         padding: 0 18px;
         border: 0;
         border-radius: 8px;
-        background: var(--accent);
+        background: var(--accent-fill);
         color: var(--accent-text);
         font-weight: 600;
         white-space: nowrap;
@@ -176,7 +176,7 @@ const Continue = styled.a`
         height: 38px;
         padding: 0 16px;
         border-radius: 10px;
-        background: var(--accent);
+        background: var(--accent-fill);
         color: var(--accent-text);
         font-weight: 600;
     }
