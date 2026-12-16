@@ -177,7 +177,7 @@ export function HandMenu() {
                     const radius = radiusFor(rect.width, rect.height);
                     const x = clampCenter(hand.x, rect.width, radius);
                     const y = clampCenter(hand.y, rect.height, radius);
-                    useHandMenu.setState({ open: { handedness: hand.handedness, x, y, pinchId: hand.pinchId, forShape }, hover: null });
+                    useHandMenu.setState({ open: { handedness: hand.handedness, x, y, palm: { x: hand.x, y: hand.y }, pinchId: hand.pinchId, forShape }, hover: null });
                 }
                 return;
             }
@@ -205,7 +205,7 @@ export function HandMenu() {
             // A new pinch picks what the hand is over, or closes the menu.
             if (hand.pinching && hand.pinchId !== menu.open.pinchId) {
                 const item = near === null ? null : items[near];
-                const at = { x: menu.open.x, y: menu.open.y };
+                const at = menu.open.palm;
                 close();
                 useHandMenu.setState({ spent: { handedness: hand.handedness, pinchId: hand.pinchId } });
                 if (item && !(item.needsSelection && !useScene.getState().selectedIds.length)) item.act(at);
