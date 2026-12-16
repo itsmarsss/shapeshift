@@ -46,6 +46,30 @@ describe("scene checks", () => {
         expect(issues[0].message).toMatch(/^Group "Cloud" floats 2 m above the ground/);
     });
 
+    it("in a scene made for printing, notices a millimetre of air and says it in mm", () => {
+        const lift = 0.01;
+        const parts = (forPrint: boolean) => {
+            s().load(emptyDoc());
+            if (forPrint) s().run({ type: "forPrint", on: true });
+            return build(box("Base", [0, 0.015, 0], [0.5, 0.03, 0.2], "Tag"), box("Name", [0, 0.04 + lift, 0], [0.3, 0.02, 0.1], "Tag"));
+        };
+        // A centimetre doesn't show in a room-sized scene.
+        expect(checkScene(parts(false))).toEqual([]);
+        const [issue, ...rest] = checkScene(parts(true));
+        expect(rest).toEqual([]);
+        expect(issue).toMatchObject({ kind: "gap", ids: [id("Name")] });
+        expect(issue.message).toContain("1 mm short of Base");
+        expect(issue.move?.[1]).toBeCloseTo(-lift);
+    });
+
+    it("says how far a print part floats or sinks in mm", () => {
+        s().run({ type: "forPrint", on: true });
+        const issues = checkScene(build(box("Peg", [0, 0.05, 0], [0.1, 0.1, 0.1]), box("Ball", [1, 0.2, 0], [0.1, 0.1, 0.1])));
+        expect(issues.map((i) => i.message)).toEqual([expect.stringContaining("Ball floats 15 mm above the ground")]);
+        const sunk = checkScene(build(box("Pin", [2, 0, 0], [0.1, 0.1, 0.1])));
+        expect(sunk.find((i) => i.kind === "sunken")?.message).toContain("Pin goes 5 mm below the ground");
+    });
+
     it("finds parts placed by their center into the ground, but not terrain or a settled rock", () => {
         const issues = checkScene(build(box("Post", [0, 0, 0])));
         expect(issues.map((i) => i.kind)).toEqual(["sunken"]);
@@ -93,6 +117,12 @@ describe("scene checks", () => {
     });
 
     it.each(LIBRARY.map((item) => [item.name, item] as const))("finds nothing wrong with the ready-made %s", (_, item) => {
+        insertLibraryItem(item);
+        expect(checkScene(s().doc).map((i) => i.message)).toEqual([]);
+    });
+
+    it.each(LIBRARY.map((item) => [item.name, item] as const))("finds nothing wrong with the ready-made %s at print size either", (_, item) => {
+        s().run({ type: "forPrint", on: true });
         insertLibraryItem(item);
         expect(checkScene(s().doc).map((i) => i.message)).toEqual([]);
     });

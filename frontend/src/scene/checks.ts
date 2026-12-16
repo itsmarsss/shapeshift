@@ -10,6 +10,8 @@
 // thresholds are high so a rough box doesn't cry wolf.
 import type { SceneDoc, SceneObject, Vec3 } from "@shapeshift/shared/scene/schema";
 import { worldBounds } from "../assistant/assistant";
+import { PRINT_SHAPE_SCALE } from "./commands";
+import { PRINT_MM_PER_UNIT } from "./io";
 
 export type IssueKind = "floating" | "gap" | "sunken" | "overlap" | "missing";
 // below: for floating parts, the id of what they float over (none: the ground).
@@ -22,6 +24,15 @@ export type Issue = { kind: IssueKind; ids: string[]; message: string; below?: s
 const MIN_TOLERANCE = 0.02;
 // A floating part this close to a part of its own build was meant to meet it.
 const GAP_MAX = 0.05;
+
+// A scene made for printing is in millimetres (one unit prints as 100 mm),
+// where 2 mm of air under a name is a print that falls apart. There parts
+// count as meeting only within 0.4 mm (scaled like new shapes are), and 5 mm
+// short of their own build is still "just short": print parts are drawn about
+// as big in units as everyday ones (a keychain is 0.52), so the gap stays.
+type Limits = { tolerance: number; gapMax: number; say: (v: number) => string };
+const EVERYDAY: Limits = { tolerance: MIN_TOLERANCE, gapMax: GAP_MAX, say: (v) => `${Math.round(v * 100) / 100} m` };
+const PRINT: Limits = { tolerance: MIN_TOLERANCE * PRINT_SHAPE_SCALE, gapMax: GAP_MAX, say: (v) => `${Math.round(v * PRINT_MM_PER_UNIT * 10) / 10} mm` };
 // Separate things whose boxes share this much of the smaller one collide.
 const COLLIDE = 0.25;
 // Sunk this much of its height into the ground: put there by its center, not
@@ -30,10 +41,9 @@ const SUNK = 0.25;
 
 type Part = { o: SceneObject; min: Vec3; max: Vec3; build: string };
 
-const round = (v: number) => (Math.round(v * 100) / 100).toString();
 const smallest = (p: Part) => Math.min(...[0, 1, 2].map((i) => p.max[i] - p.min[i]));
 const volume = (p: Part) => [0, 1, 2].reduce((v, i) => v * Math.max(0, p.max[i] - p.min[i]), 1);
-const tolerance = (a: Part, b?: Part) => Math.max(MIN_TOLERANCE, 0.02 * Math.min(smallest(a), b ? smallest(b) : Infinity));
+const tolerance = (limits: Limits, a: Part, b?: Part) => Math.max(limits.tolerance, 0.02 * Math.min(smallest(a), b ? smallest(b) : Infinity));
 
 // How far apart two boxes are (0 when they touch or overlap).
 function gap(a: Part, b: Part) {
@@ -54,10 +64,10 @@ function shared(a: Part, b: Part) {
 // Inside a plain, unturned box, and clear of all its faces: it can't show.
 // Round and turned shapes have boxes bigger than they are, and decorations
 // (stripes, hubcaps, windows) sit on a face poking out, so neither counts.
-function buried(inner: Part, outer: Part) {
+function buried(limits: Limits, inner: Part, outer: Part) {
     const g = outer.o.geometry.type;
     if (g !== "box" || outer.o.rotation.some((r) => Math.abs(r) > 1e-3)) return false;
-    const margin = tolerance(inner, outer);
+    const margin = tolerance(limits, inner, outer);
     return [0, 1, 2].every((i) => inner.min[i] > outer.min[i] + margin && inner.max[i] < outer.max[i] - margin);
 }
 
@@ -74,6 +84,8 @@ function names(parts: Part[]) {
  */
 export function checkScene(doc: SceneDoc, options: { only?: Iterable<string> } = {}): Issue[] {
     const only = options.only ? new Set(options.only) : null;
+    const limits = doc.forPrint ? PRINT : EVERYDAY;
+    const say = limits.say;
     const parts: Part[] = doc.objects
         .filter((o) => !o.hole && !o.hidden)
         .map((o) => {
@@ -87,12 +99,12 @@ export function checkScene(doc: SceneDoc, options: { only?: Iterable<string> } =
     const touching = parts.map(() => [] as number[]);
     for (let i = 0; i < parts.length; i++)
         for (let j = i + 1; j < parts.length; j++)
-            if (gap(parts[i], parts[j]) <= tolerance(parts[i], parts[j])) {
+            if (gap(parts[i], parts[j]) <= tolerance(limits, parts[i], parts[j])) {
                 touching[i].push(j);
                 touching[j].push(i);
             }
     const held = new Set<number>();
-    const queue = parts.flatMap((p, i) => (p.min[1] <= tolerance(p) ? [i] : []));
+    const queue = parts.flatMap((p, i) => (p.min[1] <= tolerance(limits, p) ? [i] : []));
     for (const i of queue) held.add(i);
     while (queue.length)
         for (const j of touching[queue.pop()!])
@@ -127,13 +139,13 @@ export function checkScene(doc: SceneDoc, options: { only?: Iterable<string> } =
             for (const p of parts)
                 if (!cluster.includes(parts.indexOf(p)) && p.build === m.build && !p.build.startsWith("#")) {
                     const by = gap(m, p);
-                    if (by <= GAP_MAX && (!near || by < near.by)) near = { part: p, from: m, by };
+                    if (by <= limits.gapMax && (!near || by < near.by)) near = { part: p, from: m, by };
                 }
         const ids = members.map((p) => p.o.id);
         const group = members[0].o.group;
         const whole = group && parts.filter((p) => p.o.group === group).length === members.length ? `Group "${group}"` : names(members);
         if (near) {
-            issues.push({ kind: "gap", ids, move: toward(near.from, near.part), message: `${whole} stops ${round(near.by)} m short of ${near.part.o.name} and isn't touching anything. Move it to meet ${near.part.o.name}.` });
+            issues.push({ kind: "gap", ids, move: toward(near.from, near.part), message: `${whole} stops ${say(near.by)} short of ${near.part.o.name} and isn't touching anything. Move it to meet ${near.part.o.name}.` });
             continue;
         }
         // What's under it, to say how far to come down.
@@ -145,7 +157,7 @@ export function checkScene(doc: SceneDoc, options: { only?: Iterable<string> } =
             ids,
             ...(below ? { below: below.o.id } : {}),
             move: [0, -drop, 0],
-            message: `${whole} floats ${round(drop)} m above ${below ? below.o.name : "the ground"}, touching nothing that holds it up. Lower it by ${round(drop)} m or attach it, unless it's meant to float.`,
+            message: `${whole} floats ${say(drop)} above ${below ? below.o.name : "the ground"}, touching nothing that holds it up. Lower it by ${say(drop)} or attach it, unless it's meant to float.`,
         });
     }
 
@@ -154,8 +166,8 @@ export function checkScene(doc: SceneDoc, options: { only?: Iterable<string> } =
     for (const p of parts) {
         const height = p.max[1] - p.min[1];
         const terrain = Math.min(p.max[0] - p.min[0], p.max[2] - p.min[2]) >= 3 * height;
-        if (terrain || -p.min[1] <= Math.max(tolerance(p), SUNK * height) || !involves([p])) continue;
-        issues.push({ kind: "sunken", ids: [p.o.id], move: [0, -p.min[1], 0], message: `${p.o.name} goes ${round(-p.min[1])} m below the ground. Raise it by that much.` });
+        if (terrain || -p.min[1] <= Math.max(tolerance(limits, p), SUNK * height) || !involves([p])) continue;
+        issues.push({ kind: "sunken", ids: [p.o.id], move: [0, -p.min[1], 0], message: `${p.o.name} goes ${say(-p.min[1])} below the ground. Raise it by that much.` });
     }
 
     // Overlap: separate builds colliding, or a part buried inside its own build.
@@ -173,8 +185,8 @@ export function checkScene(doc: SceneDoc, options: { only?: Iterable<string> } =
                     ids: [a.o.id, b.o.id],
                     message: `${a.o.name} and ${b.o.name} run into each other (${Math.round(part * 100)}% of the smaller one), though they're separate things. Move one aside.`,
                 });
-            } else if (a.build === b.build && (buried(a, b) || buried(b, a))) {
-                const [inner, outer] = buried(a, b) ? [a, b] : [b, a];
+            } else if (a.build === b.build && (buried(limits, a, b) || buried(limits, b, a))) {
+                const [inner, outer] = buried(limits, a, b) ? [a, b] : [b, a];
                 issues.push({ kind: "overlap", ids: [inner.o.id, outer.o.id], message: `${inner.o.name} is hidden inside ${outer.o.name}. Move it to where it should show, or remove it.` });
             }
         }
