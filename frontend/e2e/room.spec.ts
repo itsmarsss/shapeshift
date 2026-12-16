@@ -31,3 +31,11 @@ test('people in a live room can chat with each other', async ({ browser }) => {
   await expect(guest.getByRole('dialog', { name: 'Room chat' })).toContainText('Hi! Try the snowman')
   await expect(guest.getByLabel('1 new')).toHaveCount(0)
 })
+
+test('a view-only link asks a signed-out person to sign in first', async ({ browser }) => {
+  const page = await person(browser)
+  await openEditor(page)
+  await page.getByTitle('Share a live link to this scene').click()
+  await page.getByRole('button', { name: 'Get a view-only link' }).click()
+  await expect(page.getByRole('dialog', { name: 'Sign in to ShapeShift' })).toBeVisible()
+})
