@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useThree } from "@react-three/fiber";
 import type * as THREE from "three";
+import { SCENE_COLORS } from "../settings/theme";
 import { framedCamera, isHelper, setSnapshotTaker, setViewportCanvas } from "./snapshot";
 
 // Mounted inside the Canvas. Renders straight to the canvas and reads it back
@@ -32,6 +33,12 @@ export function SnapshotBridge() {
                 out.height = Math.round(canvas.height * scale);
                 const ctx = out.getContext("2d");
                 if (ctx) {
+                    // The 3D view is see-through over its backdrop, and JPEG has no
+                    // see-through, so it would come out black. Paint the backdrop first.
+                    if (format !== "png") {
+                        ctx.fillStyle = SCENE_COLORS[document.documentElement.dataset.theme === "dark" ? "dark" : "light"].background;
+                        ctx.fillRect(0, 0, out.width, out.height);
+                    }
                     ctx.imageSmoothingQuality = "high";
                     ctx.drawImage(canvas, 0, 0, out.width, out.height);
                 }

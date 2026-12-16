@@ -72,7 +72,11 @@ export function framedCamera(scene: THREE.Scene, view: Exclude<View, "current">,
     const camera = new THREE.PerspectiveCamera(40, aspect, 0.05, 1000);
     const fov = THREE.MathUtils.degToRad(camera.fov);
     const fit = Math.min(fov, 2 * Math.atan(Math.tan(fov / 2) * aspect));
-    const distance = (Math.max(sphere.radius, 0.25) / Math.sin(fit / 2)) * 1.15;
+    // A picture of the whole scene leaves room around it, so a lone small
+    // shape sits on its floor with its shadow instead of filling the frame.
+    // A close look at chosen shapes stays tight.
+    const whole = !targets?.length;
+    const distance = (Math.max(sphere.radius, whole ? 1.5 : 0.25) / Math.sin(fit / 2)) * (whole ? 1.4 : 1.15);
     camera.position.copy(sphere.center).addScaledVector(DIRECTIONS[view].clone().normalize(), distance);
     camera.lookAt(sphere.center);
     camera.updateMatrixWorld();

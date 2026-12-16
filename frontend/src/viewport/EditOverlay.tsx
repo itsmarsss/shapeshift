@@ -9,7 +9,26 @@ import { useScene } from "../scene/store";
 import { useEditSelection } from "./editSelection";
 import { usePalette } from "../settings/theme";
 
-const HANDLE = new THREE.Color("#c8ccd4");
+const HANDLE = new THREE.Color("#ffffff");
+// Point sizes on screen, in pixels: the accent ring, the dot inside it, and
+// the bigger ring under the pointer.
+const RING = 12;
+const DOT = 8;
+const HOVER_RING = 17;
+
+// A round sprite, so points draw as dots rather than squares.
+function roundSprite() {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(32, 32, 30, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    return new THREE.CanvasTexture(canvas);
+}
 
 type DragStart = {
     pivot: THREE.Vector3;
@@ -26,8 +45,13 @@ export function EditOverlay({ object, gizmoBusy }: { object: SceneObject; gizmoB
     const count = mesh.positions.length / 3;
     const selected = useEditSelection((s) => s.vertices);
     const setSelected = useEditSelection((s) => s.setVertices);
-    const hoverVertex = useEditSelection((s) => s.hoverVertex);
+    const handHover = useEditSelection((s) => s.hoverVertex);
+    // The point under the mouse, or under a hand.
+    const [mouseHover, setMouseHover] = useState<number | null>(null);
+    const hoverVertex = mouseHover ?? handHover;
     const palette = usePalette();
+    const [sprite] = useState(roundSprite);
+    useEffect(() => () => sprite.dispose(), [sprite]);
     const [pivot] = useState(() => new THREE.Object3D());
     const groupRef = useRef<THREE.Group>(null);
     const drag = useRef<DragStart | null>(null);
@@ -47,13 +71,24 @@ export function EditOverlay({ object, gizmoBusy }: { object: SceneObject; gizmoB
     }, [mesh.positions, count, active, hoverVertex, palette]);
     useEffect(() => () => pointsGeometry.dispose(), [pointsGeometry]);
 
+    // Only the shape's real edges, not the diagonals across each flat side.
     const wireGeometry = useMemo(() => {
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", new THREE.Float32BufferAttribute(mesh.positions, 3));
         g.setIndex(mesh.indices);
-        return new THREE.WireframeGeometry(g);
+        const edges = new THREE.EdgesGeometry(g, 20);
+        g.dispose();
+        return edges;
     }, [mesh.positions, mesh.indices]);
     useEffect(() => () => wireGeometry.dispose(), [wireGeometry]);
+
+    const hoverGeometry = useMemo(() => {
+        if (hoverVertex === null || hoverVertex >= count) return null;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(mesh.positions.slice(hoverVertex * 3, hoverVertex * 3 + 3), 3));
+        return g;
+    }, [mesh.positions, hoverVertex, count]);
+    useEffect(() => () => hoverGeometry?.dispose(), [hoverGeometry]);
 
     function placePivot(indices: number[]) {
         const group = groupRef.current;
@@ -82,10 +117,25 @@ export function EditOverlay({ object, gizmoBusy }: { object: SceneObject; gizmoB
         <>
             <group ref={groupRef} position={object.position} rotation={object.rotation} scale={object.scale}>
                 <lineSegments geometry={wireGeometry} raycast={() => null}>
-                    <lineBasicMaterial color={palette.accent} transparent opacity={0.35} depthTest={false} />
+                    <lineBasicMaterial color={palette.accent} transparent opacity={0.5} depthTest={false} />
                 </lineSegments>
-                <points geometry={pointsGeometry} onClick={onPick} renderOrder={2}>
-                    <pointsMaterial size={9} sizeAttenuation={false} vertexColors depthTest={false} />
+                {/* Each point is a round dot in an accent ring; the one under the pointer grows. */}
+                {hoverGeometry && (
+                    <points geometry={hoverGeometry} renderOrder={2} raycast={() => null}>
+                        <pointsMaterial size={HOVER_RING} sizeAttenuation={false} color={palette.accent} map={sprite} alphaTest={0.5} transparent depthTest={false} />
+                    </points>
+                )}
+                <points geometry={pointsGeometry} renderOrder={3} raycast={() => null}>
+                    <pointsMaterial size={RING} sizeAttenuation={false} color={palette.accent} map={sprite} alphaTest={0.5} transparent depthTest={false} />
+                </points>
+                <points
+                    geometry={pointsGeometry}
+                    onClick={onPick}
+                    onPointerMove={(e) => e.index !== undefined && e.index !== mouseHover && setMouseHover(e.index)}
+                    onPointerOut={() => setMouseHover(null)}
+                    renderOrder={4}
+                >
+                    <pointsMaterial size={DOT} sizeAttenuation={false} vertexColors map={sprite} alphaTest={0.5} transparent depthTest={false} />
                 </points>
             </group>
             <primitive object={pivot} />
@@ -94,7 +144,7 @@ export function EditOverlay({ object, gizmoBusy }: { object: SceneObject; gizmoB
                     ref={gizmoColors}
                     object={pivot}
                     mode="translate"
-                    size={0.7}
+                    size={1.1}
                     translationSnap={snap.enabled ? snap.translate : null}
                     onMouseDown={() => {
                         gizmoBusy.current = true;
