@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import styled from "styled-components";
+import { AnimatePresence } from "motion/react";
 import { Modal } from "../components/Modal";
+import { Dialog as Ask } from "../account/Dialog";
 import { BookOpen, Cube, Database, Hand, Keyboard, Monitor, PencilSimple, Sparkle, X } from "@phosphor-icons/react";
 import { ModelPicker } from "../components/assistant/ModelPicker";
 import { useModelChoice } from "../assistant/modelChoice";
@@ -212,6 +214,22 @@ const DangerButton = styled(Button).attrs({ $variant: "danger" as const })`
     border-color: var(--border-strong);
     font-weight: 500;
 `;
+
+// The question in a confirm box, with its buttons at the end.
+const AskBody = styled.div`
+    p {
+        margin: 0 0 16px;
+        color: var(--text-muted);
+    }
+    div {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+`;
+
+// Things in Settings that are asked about first.
+type Asking = "reset" | "forget";
 
 // What a gesture does, in the gesture guide.
 const Does = styled.span`
@@ -469,8 +487,15 @@ function AssistantSection() {
     );
 }
 
-function Section({ id }: { id: SectionId }) {
-    const reset = useSettings((s) => s.reset);
+function forgetSavedScene() {
+    try {
+        localStorage.removeItem("shapeshift-scene");
+    } catch (error) {
+        console.warn("Couldn't remove the saved scene", error);
+    }
+}
+
+function Section({ id, ask }: { id: SectionId; ask: (what: Asking) => void }) {
 
     switch (id) {
         case "appearance":
@@ -667,9 +692,7 @@ function Section({ id }: { id: SectionId }) {
                         <Button
                             type="button"
                             $variant="outline"
-                            onClick={() => {
-                                if (confirm("Reset all settings?")) reset();
-                            }}
+                            onClick={() => ask("reset")}
                         >
                             Reset
                         </Button>
@@ -677,14 +700,7 @@ function Section({ id }: { id: SectionId }) {
                     <Row label="Forget the saved scene" hint="Removes the autosaved copy from this browser">
                         <DangerButton
                             type="button"
-                            onClick={() => {
-                                if (!confirm("Remove the autosaved scene from this browser?")) return;
-                                try {
-                                    localStorage.removeItem("shapeshift-scene");
-                                } catch (error) {
-                                    console.warn("Couldn't remove the saved scene", error);
-                                }
-                            }}
+                            onClick={() => ask("forget")}
                         >
                             Forget
                         </DangerButton>
@@ -706,7 +722,13 @@ export function SettingsModal() {
         setSection(asked);
         useUI.setState({ settingsSection: null });
     }, [open, asked]);
-    const close = useCallback(() => setOpen(false), [setOpen]);
+    const reset = useSettings((s) => s.reset);
+    const [asking, setAsking] = useState<Asking | null>(null);
+    const askingNow = useRef(asking);
+    askingNow.current = asking;
+    const stopAsking = useCallback(() => setAsking(null), []);
+    // Escape reaches both boxes while a question is up; it only closes the question.
+    const close = useCallback(() => (askingNow.current ? setAsking(null) : setOpen(false)), [setOpen]);
     const nav = useRef<HTMLDivElement>(null);
     const id = useId();
     const phone = usePhone();
@@ -727,38 +749,80 @@ export function SettingsModal() {
     }
 
     return (
-        <Dialog label="Settings" onClose={close}>
-            <Side>
-                <NavTitle id={`${id}-title`}>Settings</NavTitle>
-                <Nav ref={nav} role="tablist" aria-orientation={phone ? "horizontal" : "vertical"} aria-labelledby={`${id}-title`} onKeyDown={onNavKey}>
-                    {SECTIONS.map(({ id: tab, label, Icon }) => (
-                        <NavItem
-                            key={tab}
-                            type="button"
-                            role="tab"
-                            id={`${id}-tab-${tab}`}
-                            aria-selected={tab === section}
-                            aria-controls={`${id}-panel`}
-                            tabIndex={tab === section ? 0 : -1}
-                            $active={tab === section}
-                            onClick={() => setSection(tab)}
-                        >
-                            <Icon size={16} />
-                            {label}
-                        </NavItem>
-                    ))}
-                </Nav>
-            </Side>
-            <Main>
-                <Header>{current.label}</Header>
-                <Body role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${section}`}>
-                    <Section id={section} />
-                </Body>
-            </Main>
-            <Close title="Close" onClick={close}>
-                <X size={16} />
-            </Close>
-        </Dialog>
+        <>
+            <Dialog label="Settings" onClose={close}>
+                <Side>
+                    <NavTitle id={`${id}-title`}>Settings</NavTitle>
+                    <Nav ref={nav} role="tablist" aria-orientation={phone ? "horizontal" : "vertical"} aria-labelledby={`${id}-title`} onKeyDown={onNavKey}>
+                        {SECTIONS.map(({ id: tab, label, Icon }) => (
+                            <NavItem
+                                key={tab}
+                                type="button"
+                                role="tab"
+                                id={`${id}-tab-${tab}`}
+                                aria-selected={tab === section}
+                                aria-controls={`${id}-panel`}
+                                tabIndex={tab === section ? 0 : -1}
+                                $active={tab === section}
+                                onClick={() => setSection(tab)}
+                            >
+                                <Icon size={16} />
+                                {label}
+                            </NavItem>
+                        ))}
+                    </Nav>
+                </Side>
+                <Main>
+                    <Header>{current.label}</Header>
+                    <Body role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${section}`}>
+                        <Section id={section} ask={setAsking} />
+                    </Body>
+                </Main>
+                <Close title="Close" onClick={close}>
+                    <X size={16} />
+                </Close>
+            </Dialog>
+            <AnimatePresence>
+                {asking === "reset" && (
+                    <Ask key="reset" title="Reset all settings?" width={360} onClose={stopAsking}>
+                        <AskBody>
+                            <p>Every setting goes back to how it started. Your scene stays as it is.</p>
+                            <div>
+                                <Button onClick={stopAsking}>Cancel</Button>
+                                <Button
+                                    $variant="outline"
+                                    data-autofocus
+                                    onClick={() => {
+                                        setAsking(null);
+                                        reset();
+                                    }}
+                                >
+                                    Reset
+                                </Button>
+                            </div>
+                        </AskBody>
+                    </Ask>
+                )}
+                {asking === "forget" && (
+                    <Ask key="forget" title="Forget the saved scene?" width={360} onClose={stopAsking}>
+                        <AskBody>
+                            <p>This removes the copy kept in this browser. The scene on screen stays open.</p>
+                            <div>
+                                <Button onClick={stopAsking}>Cancel</Button>
+                                <DangerButton
+                                    onClick={() => {
+                                        setAsking(null);
+                                        forgetSavedScene();
+                                    }}
+                                >
+                                    Forget
+                                </DangerButton>
+                            </div>
+                        </AskBody>
+                    </Ask>
+                )}
+            </AnimatePresence>
+        </>
     );
 }
 
