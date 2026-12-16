@@ -137,7 +137,6 @@ const Box = styled.div`
     }
 `;
 
-
 const Bar = styled.div`
     position: absolute;
     top: 14px;
@@ -245,6 +244,25 @@ function useSkeleton(canvas: RefObject<HTMLCanvasElement | null>, on: boolean) {
     }, [canvas, on]);
 }
 
+// Whether the element is on screen or close to it. The demo's shapes only
+// load once it's near, and stop drawing once it's scrolled away.
+function useNear(el: RefObject<HTMLElement | null>) {
+    const [near, setNear] = useState(false);
+    const [seen, setSeen] = useState(false);
+    useEffect(() => {
+        const node = el.current;
+        const show = (on: boolean) => {
+            setNear(on);
+            if (on) setSeen(true);
+        };
+        if (!node || typeof IntersectionObserver === "undefined") return void show(true);
+        const watch = new IntersectionObserver(([entry]) => show(entry.isIntersecting), { rootMargin: "300px 0px" });
+        watch.observe(node);
+        return () => watch.disconnect();
+    }, [el]);
+    return { near, seen };
+}
+
 // Try hand control on the landing page itself: a small ShapeShift with a few
 // shapes, which can go full screen.
 export function HandDemo() {
@@ -262,6 +280,7 @@ export function HandDemo() {
     const running = status === "running";
     const still = useReducedMotion();
     const touch = useMemo(touchOnly, []);
+    const { near, seen } = useNear(box);
     useSkeleton(bones, running);
 
     // Turned off again on the way out, since only this section uses it here.
@@ -339,9 +358,11 @@ export function HandDemo() {
             <Box ref={box} data-full={full || undefined}>
                 {/* The shapes are there from the start, turning slowly, so
                     there's something to see before the camera is on. */}
-                <Suspense fallback={null}>
-                    <HandDemoScene status={shapeStatus} still={still} />
-                </Suspense>
+                {(seen || running) && (
+                    <Suspense fallback={null}>
+                        <HandDemoScene status={shapeStatus} still={still} paused={!near && !running} />
+                    </Suspense>
+                )}
                 {running ? (
                     <>
                         <Bar>

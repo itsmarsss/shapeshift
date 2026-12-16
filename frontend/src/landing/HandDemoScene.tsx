@@ -226,9 +226,9 @@ function Playground({ status, still }: { status: MutableRefObject<DemoStatus>; s
     );
 }
 
-export default function HandDemoScene({ status, still = false }: { status: MutableRefObject<DemoStatus>; still?: boolean }) {
+export default function HandDemoScene({ status, still = false, paused = false }: { status: MutableRefObject<DemoStatus>; still?: boolean; paused?: boolean }) {
     return (
-        <Canvas shadows dpr={[1, 2]} camera={{ position: [3, 4, 7.5], fov: 40 }} gl={{ alpha: true, antialias: true }}>
+        <Canvas frameloop={paused ? "never" : "always"} shadows dpr={[1, 2]} camera={{ position: [3, 4, 7.5], fov: 40 }} gl={{ alpha: true, antialias: true }}>
             <Studio />
             <Playground status={status} still={still} />
         </Canvas>
