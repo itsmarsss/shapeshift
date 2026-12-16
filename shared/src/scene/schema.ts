@@ -24,7 +24,17 @@ export const Primitive = z.enum(PRIMITIVES);
 export type Primitive = z.infer<typeof Primitive>;
 
 const PRIMITIVE_GEOMETRIES = [
-    z.object({ type: z.literal("box"), width: z.number().positive(), height: z.number().positive(), depth: z.number().positive() }),
+    z.object({
+        type: z.literal("box"),
+        width: z.number().positive(),
+        height: z.number().positive(),
+        depth: z.number().positive(),
+        radius: z
+            .number()
+            .nonnegative()
+            .optional()
+            .describe("Rounds the edges and corners by this much. Leave out for sharp corners. A flat plate's corners round up to half its width, like a coaster or a keychain"),
+    }),
     z.object({ type: z.literal("sphere"), radius: z.number().positive() }),
     z.object({ type: z.literal("cylinder"), radiusTop: z.number().nonnegative(), radiusBottom: z.number().nonnegative(), height: z.number().positive() }),
     z.object({ type: z.literal("cone"), radius: z.number().positive(), height: z.number().positive() }),
@@ -145,6 +155,9 @@ export const SceneDoc = z.object({
     lights: z.array(Light).default([]),
     environment: Environment.default("none"),
     animation: Animation.default(emptyAnimation),
+    // Millimeters one unit prints as, for scenes made to be 3D printed. The
+    // print dialog starts at that size instead of a guess.
+    printScale: z.number().positive().max(10000).optional(),
 });
 export type SceneDoc = z.infer<typeof SceneDoc>;
 
@@ -295,6 +308,7 @@ export const Command = z.discriminatedUnion("type", [
     }),
     z.object({ type: z.literal("insert"), objects: z.array(SceneObject) }),
     z.object({ type: z.literal("clear") }),
+    z.object({ type: z.literal("printScale"), mm: SceneDoc.shape.printScale.unwrap().describe("Millimeters one unit prints as") }),
 ]);
 
 export const AI_COMMANDS = ["add", "remove", "duplicate", "transform", "material", "rename", "hole", "align", "mirror", "drop", "place", "array", "boolean", "addLight", "updateLight", "group", "ungroup", "environment", "animate", "keyframe", "removeKeyframe", "clearAnimation", "timeline"] as const;

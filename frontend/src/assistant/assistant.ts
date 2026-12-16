@@ -14,7 +14,7 @@ const fmt = (v: readonly number[]) => `[${v.map(round).join(", ")}]`;
 function size(g: Geometry): string {
     switch (g.type) {
         case "box":
-            return `${round(g.width)}x${round(g.height)}x${round(g.depth)}`;
+            return `${round(g.width)}x${round(g.height)}x${round(g.depth)}${g.radius ? `, corners rounded ${round(g.radius)}` : ""}`;
         case "sphere":
             return `radius ${round(g.radius)}`;
         case "cylinder":
@@ -240,5 +240,7 @@ export function describeCommand(cmd: Command, doc: SceneDoc): string {
             return `Inserted ${cmd.objects.length} objects`;
         case "clear":
             return "Cleared the scene";
+        case "printScale":
+            return `Set it to print at ${round(cmd.mm)} mm a unit`;
     }
 }
