@@ -489,7 +489,7 @@ test('shows a bar for the selected shape while the inspector is closed', async (
   await expect(bar).toBeVisible()
   await bar.getByTitle('Duplicate').click()
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('shapeshift-scene') ?? '{"objects":[]}').objects.length)).toBe(2)
-  await bar.getByTitle('More settings (inspector)').click()
+  await bar.getByTitle('More settings').click()
   await expect(bar).toHaveCount(0)
 })
 
