@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { HAND_HOVER_EVENT } from "../hands/pointer";
+import { shortcut } from "../ui/keys";
 
 // Tooltips for the editor's buttons, by mouse, by hand or by keyboard focus.
 // A button's name (its title) shows first; keep pointing and a line about
@@ -8,13 +9,13 @@ import { HAND_HOVER_EVENT } from "../hands/pointer";
 // appear and never show for a hand.
 
 // What buttons do, by their whole name (a shortcut in brackets at the end,
-// like "Settings (⌘,)", is left out). Only names that mean one thing
+// like "Settings (Ctrl+,)", is left out). Only names that mean one thing
 // everywhere belong here; a button whose name is shared, or made up from
 // parts, gives its own line with `data-tip`.
 const ABOUT = new Map<string, string>([
     ["All shapes", "Every shape you can add, including stars, text and tubes"],
-    ["Undo", "Takes back the last change (⌘Z)"],
-    ["Redo", "Puts back what you undid (⇧⌘Z)"],
+    ["Undo", `Takes back the last change (${shortcut("Z")})`],
+    ["Redo", `Puts back what you undid (${shortcut("Z", { shift: true })})`],
     ["History", "Every change so far. Click one to go back to it"],
     ["Animation timeline", "Keyframes for making things move, and recording a video"],
     ["Turn on hand control", "Control the editor with your hands through the camera"],
@@ -30,8 +31,8 @@ const ABOUT = new Map<string, string>([
     ["Export for 3D printing", "Saves an STL at the size you choose"],
     ["Start from a template", "Opens a ready-made scene to change"],
     ["Send feedback", "Tell us what's working and what isn't"],
-    ["Group", "Joins the selection so it moves as one (⌘G)"],
-    ["Ungroup", "Splits a group back into its pieces (⇧⌘G)"],
+    ["Group", `Joins the selection so it moves as one (${shortcut("G")})`],
+    ["Ungroup", `Splits a group back into its pieces (${shortcut("G", { shift: true })})`],
 ]);
 
 const aboutFor = (name: string) => ABOUT.get(name.replace(/\s*\([^)]*\)$/, "")) ?? null;

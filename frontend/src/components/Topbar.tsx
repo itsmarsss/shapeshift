@@ -49,6 +49,7 @@ import { AccountButton } from "../account/AccountButton";
 import { useTimeline } from "../scene/timeline";
 import { COMPACT, MEDIUM, useCompact } from "../ui/compact";
 import { track } from "../telemetry";
+import { shortcut } from "../ui/keys";
 
 const Bar = styled.div`
     height: var(--topbar);
@@ -511,7 +512,7 @@ export function Topbar() {
                     <ChatCircle size={18} />
                 </IconButton>
                 <Wide>
-                    <IconButton title="Settings (⌘,)" onClick={() => setShowSettings(true)}>
+                    <IconButton title={`Settings (${shortcut(",")})`} onClick={() => setShowSettings(true)}>
                         <GearSix size={18} />
                     </IconButton>
                 </Wide>
