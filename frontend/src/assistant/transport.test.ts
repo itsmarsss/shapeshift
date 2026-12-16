@@ -20,6 +20,11 @@ describe("transport", () => {
         expect(step).toEqual({ model: "@cf/zai-org/glm-4.7-flash", stop: "tool_use", message: { role: "assistant", content: "On it.", tool_calls: [{ id: "t1", name: "add", arguments: '{"primitive":"box"}' }] } });
     });
 
+    it("says 'the assistant' in the server's errors, not 'the model'", async () => {
+        vi.stubGlobal("fetch", vi.fn(async () => Response.json({ code: "bad_request", error: "The model can't read that." }, { status: 400 })));
+        await expect(makeHttpTransport("/api/agent")({ messages: [{ role: "user", content: "hi" }] }, {}, new AbortController().signal)).rejects.toMatchObject({ message: "The assistant can't read that." });
+    });
+
     it("calls an empty stream a cut-off reply", async () => {
         vi.stubGlobal("fetch", vi.fn(async () => new Response("data: [DONE]\n\n", { headers: { "x-agent-stream": "workers-ai" } })));
         await expect(makeHttpTransport("/api/agent")({ messages: [{ role: "user", content: "hi" }] }, {}, new AbortController().signal)).rejects.toMatchObject({ code: "upstream" });

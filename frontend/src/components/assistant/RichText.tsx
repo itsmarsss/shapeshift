@@ -1,8 +1,9 @@
 import { Fragment, type ReactNode } from "react";
 import styled from "styled-components";
 
-// A small, safe subset of Markdown: paragraphs, bullet and numbered lists,
-// **bold**, *italic* and `code`. Everything renders as React text, never HTML.
+// A small, safe subset of Markdown: paragraphs, headings, bullet and numbered
+// lists, **bold**, *italic*, `code` and web links. Everything renders as React
+// text, never HTML.
 
 const Root = styled.div`
     display: flex;
@@ -29,39 +30,60 @@ const Root = styled.div`
         border-radius: 4px;
         padding: 0 4px;
     }
-    strong {
+    strong,
+    .heading {
         font-weight: 600;
+    }
+    .heading:not(:first-child) {
+        margin-top: 4px;
+    }
+    a {
+        color: var(--accent);
+        text-decoration: underline;
+        text-underline-offset: 2px;
     }
 `;
 
+// Code, bold, italic (only between spaces or punctuation, so "a*b and c*d"
+// stays as it is) and http(s) links, without a trailing full stop or bracket.
+const PATTERN = /(`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*(?!\s)[^*\n]+?(?<!\s)\*(?![\w*])|https?:\/\/[^\s<>]*[^\s<>.,;:!?'")\]])/g;
+
 function inline(text: string): ReactNode[] {
     const out: ReactNode[] = [];
-    const pattern = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g;
     let last = 0;
-    let match: RegExpExecArray | null;
-    while ((match = pattern.exec(text))) {
-        if (match.index > last) out.push(text.slice(last, match.index));
+    for (const match of text.matchAll(PATTERN)) {
+        const at = match.index;
+        if (at > last) out.push(text.slice(last, at));
         const token = match[0];
-        const key = `${match.index}`;
+        const key = `${at}`;
         if (token.startsWith("`")) out.push(<code key={key}>{token.slice(1, -1)}</code>);
         else if (token.startsWith("**")) out.push(<strong key={key}>{token.slice(2, -2)}</strong>);
-        else out.push(<em key={key}>{token.slice(1, -1)}</em>);
-        last = match.index + token.length;
+        else if (token.startsWith("*")) out.push(<em key={key}>{token.slice(1, -1)}</em>);
+        else
+            out.push(
+                <a key={key} href={token} target="_blank" rel="noopener noreferrer">
+                    {token}
+                </a>
+            );
+        last = at + token.length;
     }
     if (last < text.length) out.push(text.slice(last));
     return out;
 }
 
-type Block = { kind: "p"; lines: string[] } | { kind: "ul" | "ol"; items: string[] };
+type Block = { kind: "p"; lines: string[] } | { kind: "h"; text: string } | { kind: "ul" | "ol"; items: string[] };
 
 function parse(text: string): Block[] {
     const blocks: Block[] = [];
     for (const raw of text.split("\n")) {
         const line = raw.trimEnd();
+        const heading = line.match(/^\s*#{1,6}\s+(.*)$/);
         const bullet = line.match(/^\s*[-*•]\s+(.*)$/);
         const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
         const last = blocks[blocks.length - 1];
-        if (bullet || numbered) {
+        if (heading) {
+            blocks.push({ kind: "h", text: heading[1] });
+        } else if (bullet || numbered) {
             const kind = bullet ? "ul" : "ol";
             const item = (bullet ?? numbered)![1];
             if (last?.kind === kind) last.items.push(item);
@@ -81,12 +103,16 @@ export function RichText({ text }: { text: string }) {
     return (
         <Root>
             {parse(text).map((b, i) =>
-                b.kind === "p" ? (
+                b.kind === "h" ? (
+                    <p key={i} className="heading">
+                        {inline(b.text)}
+                    </p>
+                ) : b.kind === "p" ? (
                     <p key={i}>
                         {b.lines.map((l, j) => (
                             <Fragment key={j}>
                                 {j > 0 && <br />}
-                                {inline(l.replace(/^#+\s+/, ""))}
+                                {inline(l)}
                             </Fragment>
                         ))}
                     </p>

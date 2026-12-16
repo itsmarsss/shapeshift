@@ -5,20 +5,20 @@ import { DockToggle } from "./Dock";
 import { useDockPanel } from "../ui/useDockLayout";
 import styled from "styled-components";
 import { AnimatePresence } from "motion/react";
-import { touchOnly } from "../ui/touch";
 import { slide } from "../ui/motion";
 import { useAccount } from "../account/store";
-import { NotePencil, Sparkle, X } from "@phosphor-icons/react";
-import { selectSelected, useScene } from "../scene/store";
-import { useAssistant } from "../assistant/store";
-import type { AgentInfo } from "@shapeshift/shared/assistant/protocol";
+import { Plus, X } from "@phosphor-icons/react";
+import { PLANS } from "@shapeshift/shared/billing/plans";
+import { useScene } from "../scene/store";
+import { countChanges, useAssistant, type Turn } from "../assistant/store";
 import { useUI } from "../ui/store";
 import { COMPACT, useCompact } from "../ui/compact";
-import { IconButton, Panel } from "./ui";
+import { IconButton, Panel, PanelHeader, PanelTitle, TextButton } from "./ui";
 import { Composer, type ComposerHandle } from "./assistant/Composer";
 import { TurnView } from "./assistant/TurnView";
+import { useSelectionWords } from "./assistant/selection";
 
-const Root = styled(Panel)<{ $empty?: boolean }>`
+const Root = styled(Panel)<{ $running?: boolean }>`
     top: calc(var(--topbar) + var(--gap));
     bottom: var(--gap);
     right: var(--gap);
@@ -37,51 +37,12 @@ const Root = styled(Panel)<{ $empty?: boolean }>`
         padding-bottom: env(safe-area-inset-bottom, 0px);
         box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.4);
         z-index: 60;
-        // Before the first message there's little to show, so the sheet
-        // only takes the room it needs and leaves the scene in view.
-        height: ${(p) => (p.$empty ? "auto" : "72vh")};
-        max-height: 72vh;
+        // The sheet grows with the chat, with the message box at its foot.
+        // While a build runs it stays lower, so the scene stays in view.
+        height: auto;
+        max-height: ${(p) => (p.$running ? "50dvh" : "72vh")};
+        transition: max-height 0.2s ease;
     }
-`;
-
-const Header = styled.div`
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 52px;
-    padding: 0 8px 0 12px;
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-`;
-
-const Mark = styled.div`
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    display: grid;
-    place-items: center;
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-`;
-
-const Titles = styled.div`
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    line-height: 1.25;
-`;
-
-const Title = styled.div`
-    font-weight: 600;
-`;
-
-const Subtitle = styled.div`
-    color: var(--text-faint);
-    font-size: 11px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 `;
 
 const Scroll = styled.div`
@@ -112,6 +73,21 @@ const EmptyText = styled.div`
     line-height: 1.5;
 `;
 
+const Cleared = styled.div`
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 10px;
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+    color: var(--text-muted);
+    font-size: 12px;
+
+    span {
+        flex: 1;
+    }
+`;
+
 const Suggestions = styled.div`
     display: flex;
     flex-direction: column;
@@ -134,25 +110,60 @@ const Suggestion = styled.button`
     }
 `;
 
-// The model, the allowance and the keys, with a dot between whichever are
-// there.
+// The model and the allowance on one line. It never wraps, so no line can
+// start with the dot between them.
 const Hint = styled.div`
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0 5px;
+    gap: 5px;
+    min-width: 0;
     padding: 0 14px 10px;
     margin-top: -4px;
     color: var(--text-faint);
     font-size: 11px;
+    white-space: nowrap;
     flex-shrink: 0;
 
+    > select {
+        flex-shrink: 0;
+    }
     > * + *::before {
         content: "· ";
     }
 `;
 
-// How many assistant prompts are left this month, so running out is never a surprise.
+const Allowance = styled.span`
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+
+    > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    button,
+    i {
+        flex-shrink: 0;
+        font-size: inherit;
+        font-style: normal;
+    }
+`;
+
+// Read out by screen readers when the assistant starts and finishes, instead
+// of every word and line as it streams in.
+const Announce = styled.div`
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+`;
+
+// How many assistant prompts are left this month, so running out is never a
+// surprise. On a costlier model it counts messages instead.
 function PromptsLeft() {
     const usage = useAccount((s) => s.usage);
     const choice = useModelChoice();
@@ -160,30 +171,31 @@ function PromptsLeft() {
     const left = Math.max(0, usage.prompts.limit - usage.prompts.used);
     const low = left <= Math.max(3, usage.prompts.limit * 0.2);
     const cost = choice?.current.cost ?? 1;
+    const guest = usage.plan === "guest";
+    const count =
+        cost > 1
+            ? `${Math.floor(left / cost)} ${choice!.current.label} ${Math.floor(left / cost) === 1 ? "message" : "messages"} left`
+            : `${left === 1 ? "1 prompt" : `${left} prompts`} left`;
     return (
-        <span style={{ color: low ? "var(--warning)" : undefined }}>
-            {left === 1 ? "1 prompt" : `${left} prompts`} left this month{cost > 1 ? `, ${cost} a message` : ""}
-        </span>
+        <Allowance style={{ color: low ? "var(--warning)" : undefined }}>
+            <span>{guest ? count : `${count} this month`}</span>
+            {guest && (
+                <>
+                    <i aria-hidden>·</i>
+                    <TextButton $size="sm" onClick={() => useAccount.getState().setShowSignIn(true)}>
+                        Sign in for {PLANS.free.prompts}
+                    </TextButton>
+                </>
+            )}
+        </Allowance>
     );
 }
 
-const MODEL_NAMES: Record<string, string> = {
-    "claude-opus-5-5": "Claude Opus 5.5",
-    "claude-sonnet-5-5": "Claude Sonnet 5.5",
-    "claude-fable-5-1": "Claude Fable 5.1",
-    "claude-haiku-4-5": "Claude Haiku 4.5",
-    "@cf/zai-org/glm-4.7-flash": "GLM 4.7 Flash",
-    "@cf/openai/gpt-oss-120b": "GPT-OSS 120B",
-};
-
-const modelName = (info: AgentInfo) => MODEL_NAMES[info.model] ?? info.model;
-
 function useSuggestions(): string[] {
     const count = useScene((s) => s.doc.objects.length);
-    const selected = useScene(selectSelected);
-    if (selected) {
-        return [`Make ${selected.name} brushed gold`, `Make ${selected.name} twice as tall`, `Put a small red sphere on top of ${selected.name}`];
-    }
+    const selection = useSelectionWords();
+    if (selection && selection.count > 1) return ["Make these gold", "Line these up in a row", "Make them all the same size"];
+    if (selection) return ["Make it shiny gold", "Make it twice as tall", "Put a small red ball on top"];
     if (count === 0) {
         // The get-started card already offers the snowman, so these are different ideas.
         return ["Make a wooden table with four chairs", "Create a small rocket on a launch pad", "Build a little red race car"];
@@ -191,7 +203,20 @@ function useSuggestions(): string[] {
     return ["Line up five spheres in rainbow colors", "Add a ground plane under everything", "Describe what's in the scene"];
 }
 
-// Keep the view pinned to the newest message unless the user scrolled up.
+const PAGE_OPENED = Date.now();
+
+// What a screen reader hears about the newest turn.
+function announcement(turn: Turn | undefined): string {
+    // A chat loaded from an earlier visit isn't news.
+    if (!turn || turn.remote || turn.startedAt < PAGE_OPENED) return "";
+    if (turn.status === "running") return "The assistant is working.";
+    if (turn.status === "stopped") return "Stopped.";
+    // Errors announce themselves as alerts.
+    if (turn.status === "error") return "";
+    const changes = countChanges(turn);
+    return changes ? `Done. ${changes === 1 ? "1 change" : `${changes} changes`}.` : "Done.";
+}
+
 // Keeps the conversation scrolled to its end unless the reader has scrolled
 // up. The panel can open long after the page loads (a phone sheet), so the
 // element is watched from the moment it appears, not from the first render.
@@ -236,6 +261,9 @@ function isTyping(target: EventTarget | null) {
     return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
 }
 
+// How long New chat can be undone.
+const UNDO_MS = 8000;
+
 export function ChatPanel() {
     const show = useUI((s) => s.showChat);
     const compact = useCompact();
@@ -243,16 +271,22 @@ export function ChatPanel() {
     const setShow = useUI((s) => s.setShowChat);
     const turns = useAssistant((s) => s.turns);
     const running = useAssistant((s) => s.running);
-    const info = useAssistant((s) => s.info);
-    const choice = useModelChoice();
-    const send = useAssistant((s) => s.send);
+    const cleared = useAssistant((s) => s.cleared);
     const reset = useAssistant((s) => s.reset);
+    const undoReset = useAssistant((s) => s.undoReset);
+    const forgetReset = useAssistant((s) => s.forgetReset);
     const loadInfo = useAssistant((s) => s.loadInfo);
     const suggestions = useSuggestions();
     const composer = useRef<ComposerHandle>(null);
     const { ref: scrollRef, stick } = useStickToBottom(turns);
 
     useEffect(() => loadInfo(), [loadInfo]);
+
+    useEffect(() => {
+        if (!cleared) return;
+        const timer = setTimeout(forgetReset, UNDO_MS);
+        return () => clearTimeout(timer);
+    }, [cleared, forgetReset]);
 
     // "/" opens the assistant and focuses the message field.
     useEffect(() => {
@@ -269,33 +303,52 @@ export function ChatPanel() {
     return (
         <AnimatePresence>
             {show && (
-                <Root key="panel" ref={place.ref} style={place.style} {...place.panel} {...slide(compact ? "bottom" : "right")} aria-label="Assistant" $empty={turns.length === 0}>
-                                        <Header {...place.handle}>
-                        <Mark>
-                            <Sparkle size={16} weight="fill" />
-                        </Mark>
-                        <Titles>
-                            <Title>Assistant</Title>
-                            <Subtitle title={info ? `Model: ${choice?.current.label ?? modelName(info)}` : undefined}>Builds and changes things for you</Subtitle>
-                        </Titles>
+                <Root
+                    key="panel"
+                    ref={place.ref}
+                    style={place.style}
+                    {...place.panel}
+                    {...slide(compact ? "bottom" : "right")}
+                    role="dialog"
+                    aria-label="Assistant"
+                    $running={running}
+                >
+                    <PanelHeader {...place.handle}>
+                        <PanelTitle>Assistant</PanelTitle>
                         <IconButton title="New chat" onClick={reset} disabled={turns.length === 0}>
-                            <NotePencil size={16} />
+                            <Plus size={16} />
                         </IconButton>
                         <DockToggle id="assistant" />
                         <IconButton title="Close" onClick={() => setShow(false)}>
                             <X size={16} />
                         </IconButton>
-                    </Header>
-                    <Scroll ref={scrollRef} aria-live="polite">
+                    </PanelHeader>
+                    <Announce role="status">{announcement(turns[turns.length - 1])}</Announce>
+                    <Scroll ref={scrollRef}>
                         {turns.length === 0 ? (
                             <Empty>
+                                {cleared && (
+                                    <Cleared>
+                                        <span>Chat cleared.</span>
+                                        <TextButton $size="sm" onClick={undoReset}>
+                                            Undo
+                                        </TextButton>
+                                    </Cleared>
+                                )}
                                 <div>
                                     <EmptyTitle>What should we make?</EmptyTitle>
-                                    <EmptyText>Describe a change or a whole object. Each reply is a single undo step.</EmptyText>
+                                    <EmptyText>Describe a change or a whole object. You can undo anything the assistant does.</EmptyText>
                                 </div>
                                 <Suggestions>
                                     {suggestions.map((s) => (
-                                        <Suggestion key={s} onClick={() => send(s)} disabled={running}>
+                                        <Suggestion
+                                            key={s}
+                                            onClick={() => {
+                                                stick();
+                                                composer.current?.send(s);
+                                            }}
+                                            disabled={running}
+                                        >
                                             {s}
                                         </Suggestion>
                                     ))}
@@ -311,7 +364,6 @@ export function ChatPanel() {
                     <Hint>
                         <ModelPicker />
                         <PromptsLeft />
-                        {!touchOnly() && <span>Enter to send · Shift+Enter for a new line · / to focus</span>}
                     </Hint>
                 </Root>
             )}

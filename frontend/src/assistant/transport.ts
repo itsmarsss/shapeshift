@@ -34,15 +34,20 @@ const RETRY_DELAYS_MS = [1_000, 3_000];
 const MESSAGES: Record<AgentError["code"], string> = {
     bad_request: "That request couldn't be sent.",
     rate_limited: "You're sending requests too quickly. Wait a moment and try again.",
-    overloaded: "The model is busy right now. Try again in a moment.",
-    upstream: "The model didn't respond properly.",
+    overloaded: "The assistant is busy. Try again in a minute.",
+    upstream: "The assistant's reply didn't come through. Try again.",
     not_configured: "The assistant isn't set up on this server.",
     internal: "Something went wrong on the server.",
     quota: "You've used this month's assistant prompts.",
     network: "Couldn't reach the server. Check your connection.",
     aborted: "Stopped.",
-    timeout: "The model took too long to respond.",
+    timeout: "The assistant took too long to answer.",
 };
+
+const CUT_OFF = "The assistant stopped before it finished. Try again.";
+
+// The server's own words, said the way the rest of the app says them.
+const plain = (message: string) => message.replace(/\b([Tt])he model\b/g, "$1he assistant");
 
 function sleep(ms: number, signal: AbortSignal) {
     return new Promise<void>((resolve, reject) => {
@@ -76,7 +81,7 @@ async function readAiStep(response: Response, handlers: StepHandlers, signal: Ab
         throw new AgentError("network", MESSAGES.network);
     }
     // Nothing at all came back: the model stopped before saying anything.
-    if (!result.message.content && !result.message.tool_calls?.length && result.stop === "end") throw new AgentError("upstream", "The connection closed before the model finished.");
+    if (!result.message.content && !result.message.tool_calls?.length && result.stop === "end") throw new AgentError("upstream", CUT_OFF);
     return result;
 }
 
@@ -110,7 +115,7 @@ async function readStep(response: Response, handlers: StepHandlers, signal: Abor
                 result = { message: event.message, stop: event.stop, model: event.model };
                 break;
             case "error":
-                throw new AgentError(event.code, event.error || MESSAGES[event.code], event.retryAfter);
+                throw new AgentError(event.code, plain(event.error || MESSAGES[event.code]), event.retryAfter);
         }
     };
 
@@ -134,7 +139,7 @@ async function readStep(response: Response, handlers: StepHandlers, signal: Abor
     } finally {
         reader.releaseLock();
     }
-    if (!result) throw new AgentError("upstream", "The connection closed before the model finished.");
+    if (!result) throw new AgentError("upstream", CUT_OFF);
     return result;
 }
 
@@ -143,7 +148,7 @@ async function errorFromResponse(response: Response): Promise<AgentError> {
     const body = (await response.json().catch(() => null)) as { error?: string; code?: AgentErrorCode } | null;
     const code: AgentErrorCode =
         body?.code ?? (response.status === 429 ? "rate_limited" : response.status >= 500 ? "upstream" : "bad_request");
-    return new AgentError(code, body?.error || MESSAGES[code], retryAfter);
+    return new AgentError(code, plain(body?.error || MESSAGES[code]), retryAfter);
 }
 
 // Steps over HTTP to `endpoint`: the assistant's, or the Model lab's.

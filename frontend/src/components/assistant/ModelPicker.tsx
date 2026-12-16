@@ -21,6 +21,15 @@ const Inline = styled.select`
         color: var(--text);
         background-color: var(--surface-hover);
     }
+
+    // A chip a finger can hit on touch screens.
+    @media (pointer: coarse) {
+        height: 36px;
+        padding: 0 20px 0 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background-position: right 8px center;
+    }
 `;
 
 export function ModelPicker({ full = false }: { full?: boolean }) {
@@ -40,7 +49,7 @@ export function ModelPicker({ full = false }: { full?: boolean }) {
             </Select>
         );
     return (
-        <Inline aria-label="Assistant model" title={current.detail} value={current.id} onChange={(e) => pick(e.target.value)}>
+        <Inline aria-label="Assistant model" title={`Assistant model: ${current.detail}`} value={current.id} onChange={(e) => pick(e.target.value)}>
             {options}
         </Inline>
     );
