@@ -33,7 +33,7 @@ import {
     TrayArrowDown,
 } from "@phosphor-icons/react";
 import { useScene } from "../scene/store";
-import { download, exportGLB, importModel, parseSceneFile, saveSceneFile } from "../scene/io";
+import { download, exportGLB, exportName, importModel, parseSceneFile, saveSceneFile } from "../scene/io";
 import { takeSnapshot } from "../viewport/snapshot";
 import { useUI } from "../ui/store";
 import { toggleInspector, useInspectorVisible } from "../ui/inspector";
@@ -327,7 +327,7 @@ async function saveImage() {
     const shot = takeSnapshot({ view: "current", format: "png", supersample: 2, maxSize: 4096, clean: true });
     if (!shot) return;
     const blob = await (await fetch(shot.dataUrl)).blob();
-    download(blob, "shapeshift.png", "image/png");
+    download(blob, await exportName("png"), "image/png");
 }
 
 export function Topbar() {
