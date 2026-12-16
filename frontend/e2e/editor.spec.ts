@@ -134,7 +134,7 @@ test('offers a way to start on an empty scene', async ({ page }) => {
   await expect(card).toHaveCount(0)
   await page.getByTitle('Undo').click()
   await expect(card).toBeVisible()
-  await card.getByRole('button', { name: /Try saying/ }).click()
+  await card.getByRole('button', { name: /Build a snowman for me/ }).click()
   await expect(page.getByText('Build a snowman with a hat and a carrot nose').first()).toBeVisible()
 })
 
