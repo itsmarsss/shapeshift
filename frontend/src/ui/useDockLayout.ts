@@ -262,8 +262,9 @@ export function floatingRect(id: DockPanelId, spot: { x: number; y: number } | n
     const width = Math.max(200, Math.min(FLOAT_WIDTH, w - 16));
     const height = Math.max(200, Math.min(FLOAT_HEIGHT, h - TOPBAR - 48));
     const placed = !!spot && spot.x >= 0;
-    const left = placed ? spot.x : id === "inspector" ? Math.min(FLOAT_INSET, Math.max(8, w - width - 8)) : Math.max(8, w - width - FLOAT_INSET);
-    const top = placed ? spot.y : TOPBAR + 24;
+    // A spot saved on a bigger window still keeps the panel on screen.
+    const left = placed ? Math.max(0, Math.min(spot.x, w - width)) : id === "inspector" ? Math.min(FLOAT_INSET, Math.max(8, w - width - 8)) : Math.max(8, w - width - FLOAT_INSET);
+    const top = placed ? Math.max(TOPBAR, Math.min(spot.y, h - height)) : TOPBAR + 24;
     return { position: "fixed", left, top, right: "auto", bottom: "auto", width, height, maxHeight: "none", zIndex: 70 };
 }
 
