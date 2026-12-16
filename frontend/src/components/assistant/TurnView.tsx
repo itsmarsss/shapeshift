@@ -51,7 +51,7 @@ const Prompt = styled.div`
     max-width: 88%;
     padding: 7px 11px;
     border-radius: 14px 14px 4px 14px;
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--accent-text);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
