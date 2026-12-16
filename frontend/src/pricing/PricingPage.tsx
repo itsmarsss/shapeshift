@@ -101,6 +101,27 @@ const Price = styled.div`
     }
 `;
 
+// The editor's segments are sized for a toolbar; on this page they get room
+// to read and tap.
+const PeriodToggle = styled(Segmented)`
+    padding: 3px;
+    gap: 3px;
+    border-radius: 10px;
+`;
+const Period = styled(Segment)`
+    height: 32px;
+    padding: 0 16px;
+    border-radius: 8px;
+    font-size: 14px;
+`;
+
+// Under the yearly price, so it compares with the monthly one.
+const PerMonth = styled.p`
+    margin: -8px 0 0;
+    color: var(--text-muted);
+    font-size: 13px;
+`;
+
 const Cta = styled(Action).attrs({ as: "button", type: "button" })``;
 
 const Small = styled.p`
@@ -240,14 +261,14 @@ export default function PricingPage() {
                 <Head>
                     <h1>Free to build. Pro when you want more help.</h1>
                     <p>Everything that runs on your device is free, always. Pro adds more assistant help and room for more scenes in the cloud.</p>
-                    <Segmented>
-                        <Segment $active={period === "month"} aria-pressed={period === "month"} onClick={() => setPeriod("month")}>
+                    <PeriodToggle>
+                        <Period $active={period === "month"} aria-pressed={period === "month"} onClick={() => setPeriod("month")}>
                             Monthly
-                        </Segment>
-                        <Segment $active={period === "year"} aria-pressed={period === "year"} onClick={() => setPeriod("year")}>
+                        </Period>
+                        <Period $active={period === "year"} aria-pressed={period === "year"} onClick={() => setPeriod("year")}>
                             Yearly · {PRO_PRICES.year.note}
-                        </Segment>
-                    </Segmented>
+                        </Period>
+                    </PeriodToggle>
                 </Head>
 
                 {upgraded && (
@@ -281,6 +302,7 @@ export default function PricingPage() {
                         <Price>
                             ${price.amount} <small>/ {period}</small>
                         </Price>
+                        {period === "year" && <PerMonth>That&apos;s ${(PRO_PRICES.year.amount / 12).toFixed(2)} a month</PerMonth>}
                         <ul>
                             {PRO_FEATURES.map((f) => (
                                 <li key={f}>
