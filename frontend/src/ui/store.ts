@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { isCompact } from "./compact";
+import { useScene } from "../scene/store";
 
 const ONBOARDED_KEY = "shapeshift-onboarded";
 
@@ -55,8 +56,11 @@ type UIState = {
 const NARROW_WIDTH = 1100;
 const oneAtATime = () => isCompact() || (typeof window !== "undefined" && window.innerWidth < NARROW_WIDTH);
 
+// On a first visit the scene panel also waits for the first shape: on an
+// empty scene it only has settings, and the first screen should have one
+// clear place to start (the get-started card).
 export const useUI = create<UIState>()((set) => ({
-    showInspector: !isCompact(),
+    showInspector: !isCompact() && !NEW_HERE,
     sceneOpen: false,
     showChat: !isCompact() && typeof window !== "undefined" && window.innerWidth >= 1400,
     showSettings: false,
@@ -75,3 +79,12 @@ export const useUI = create<UIState>()((set) => ({
         set({ showOnboarding });
     },
 }));
+
+if (NEW_HERE) {
+    const open = () => {
+        stop();
+        if (!isCompact()) useUI.getState().setShowInspector(true);
+    };
+    const stop = useScene.subscribe((s) => s.doc.objects.length > 0 && open());
+    if (useScene.getState().doc.objects.length > 0) open();
+}

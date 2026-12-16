@@ -3,14 +3,17 @@ import styled from "styled-components";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { rise } from "../ui/motion";
-import { Cube, Hand, Play, Shapes, Sparkle, X } from "@phosphor-icons/react";
+import { Compass, Cube, Hand, Play, Shapes, Sparkle, X } from "@phosphor-icons/react";
 import { useScene } from "../scene/store";
 import { useHands, warmUpHands } from "../hands/tracker";
 import { NEW_HERE, markOnboarded, useUI } from "../ui/store";
-import { COMPACT } from "../ui/compact";
-import { IconButton } from "./ui";
+import { COMPACT, useCompact } from "../ui/compact";
+import { Button, IconButton } from "./ui";
 import { askAssistant } from "../assistant/ask";
 import { touchOnly } from "../ui/touch";
+import { track } from "../telemetry";
+import { frameScene } from "../viewport/frame";
+import { STARTER_PROMPT } from "./firstStepsStore";
 
 // Places the card; the card itself animates inside it.
 const Spot = styled.div`
@@ -47,6 +50,8 @@ const Card = styled(m.div)`
     p {
         margin: 0 0 14px;
         color: var(--text-muted);
+        // No single word left alone on the last line.
+        text-wrap: balance;
     }
 `;
 
@@ -79,6 +84,22 @@ const Try = styled.button`
     }
     &:hover {
         background: color-mix(in srgb, var(--accent) 16%, transparent);
+    }
+`;
+
+// What's left when the assistant couldn't build the snowman: the same
+// snowman, from a template, so the first try still ends with something.
+const Failed = styled.div`
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+
+    span {
+        color: var(--text-muted);
     }
 `;
 
@@ -121,21 +142,45 @@ const Tour = styled.button`
     color: var(--text-muted);
     font-size: 12px;
 
+    // A full-size target for a finger.
+    @media (pointer: coarse) {
+        min-height: 44px;
+        margin-top: 4px;
+    }
+
     &:hover {
         color: var(--text);
         background: var(--surface-hover);
     }
 `;
 
-const PROMPT = "Build a snowman with a hat and a carrot nose";
+// Builds the snowman from its template, as the Templates dialog would.
+async function snowmanTemplate() {
+    const { TEMPLATES } = await import("../scene/templates");
+    const snowman = TEMPLATES.find((t) => t.id === "snowman");
+    if (!snowman) return;
+    track("template_used", snowman.id);
+    useScene.getState().run([{ type: "clear" }, ...snowman.commands], { select: false });
+    frameScene();
+}
 
 // Shown on an empty scene so the first minute starts with a win instead of a
 // blank canvas. It goes away once there's anything in the scene. On a first
 // visit it also offers the welcome tour, which otherwise lives in Settings.
 export function StartCard() {
     const empty = useScene((s) => s.doc.objects.length === 0 && s.doc.lights.length === 0);
+    const compact = useCompact();
+    // On a phone the panels are sheets over the bottom of the screen, where
+    // this card sits, so it waits until they close.
+    const sheetOpen = useUI((s) => s.showChat || s.showInspector || s.showHistory) && compact;
+    // With the assistant panel open beside it, the panel has its own
+    // suggestions, so the card leaves the asking to it.
+    const chatBeside = useUI((s) => s.showChat) && !compact;
     const [dismissed, setDismissed] = useState(false);
-    const show = empty && !dismissed;
+    // "asking" while the assistant builds the snowman, "failed" if it couldn't.
+    const [phase, setPhase] = useState<"idle" | "asking" | "failed">("idle");
+    const show = empty && !dismissed && phase !== "asking" && !sheetOpen;
+    const touch = touchOnly();
 
     // Using or hiding the card counts as having been here.
     const did = (what: () => void) => () => {
@@ -143,9 +188,22 @@ export function StartCard() {
         what();
     };
 
+    // Out of the way while the assistant works, and back if it fails, so an
+    // error never leaves an empty grid with nothing to do.
     async function ask() {
-        setDismissed(true);
-        await askAssistant(PROMPT);
+        setPhase("asking");
+        await askAssistant(STARTER_PROMPT);
+        const { useAssistant } = await import("../assistant/store");
+        const finish = () => {
+            const last = useAssistant.getState().turns.filter((t) => !t.remote).at(-1);
+            setPhase(last?.status === "error" ? "failed" : "idle");
+        };
+        if (!useAssistant.getState().running) return finish();
+        const stop = useAssistant.subscribe((s) => {
+            if (s.running) return;
+            stop();
+            finish();
+        });
     }
 
     return (
@@ -157,14 +215,25 @@ export function StartCard() {
                             <X size={16} />
                         </Close>
                         <h2>Let's make something</h2>
-                        <p>Describe it, start from a template, or build it shape by shape.</p>
-                        <Try onClick={did(() => void ask())}>
-                            <Sparkle size={20} weight="fill" />
-                            <span>
-                                Try saying “build a snowman”
-                                <small>The assistant builds it for you. {touchOnly() ? "Tap" : "Click"} to try it now.</small>
-                            </span>
-                        </Try>
+                        <p>{chatBeside && phase !== "failed" ? "Start from a template, or build it shape by shape." : "Describe it, start from a template, or build it shape by shape."}</p>
+                        {phase === "failed" ? (
+                            <Failed>
+                                <span>The assistant couldn't build it this time. You can start from the snowman template instead.</span>
+                                <Button $variant="primary" onClick={did(() => void snowmanTemplate())}>
+                                    Use the snowman template
+                                </Button>
+                            </Failed>
+                        ) : (
+                            !chatBeside && (
+                                <Try onClick={did(() => void ask())}>
+                                    <Sparkle size={20} weight="fill" />
+                                    <span>
+                                        Build a snowman for me
+                                        <small>The assistant makes it in a few seconds.</small>
+                                    </span>
+                                </Try>
+                            )
+                        )}
                         <Options>
                             <button onClick={did(() => useUI.getState().setShowTemplates(true))}>
                                 <Shapes size={20} />
@@ -174,10 +243,18 @@ export function StartCard() {
                                 <Cube size={20} />
                                 Add a box
                             </button>
-                            <button onClick={did(() => void useHands.getState().setEnabled(true))} onPointerEnter={() => void warmUpHands()}>
-                                <Hand size={20} />
-                                Use your hands
-                            </button>
+                            {touch ? (
+                                // Webcam hands are hard with a phone in one hand.
+                                <button onClick={did(() => location.assign("/explore"))}>
+                                    <Compass size={20} />
+                                    Explore
+                                </button>
+                            ) : (
+                                <button onClick={did(() => void useHands.getState().setEnabled(true))} onPointerEnter={() => void warmUpHands()}>
+                                    <Hand size={20} />
+                                    Use your hands
+                                </button>
+                            )}
                         </Options>
                         {NEW_HERE && (
                             <Tour type="button" onClick={() => useUI.getState().setShowOnboarding(true)}>
