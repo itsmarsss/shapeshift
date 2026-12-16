@@ -6,6 +6,8 @@ import { alignSelection, dropSelection, mirrorSelection, setSelectionHole } from
 import { UNIT_SCALE, useSettings } from "../settings/store";
 import { Button, FieldLabel, IconButton, Segment, Segmented } from "./ui";
 import { NumberInput, TextField } from "./NumberInput";
+import { Slider } from "./Slider";
+import { boxRoundness, withBoxRoundness } from "../scene/geometry";
 
 type Field = { key: string; label: string; kind: "length" | "count" | "text"; min?: number; max?: number };
 
@@ -94,6 +96,18 @@ export function ShapeSection({ object }: { object: SceneObject }) {
                     </Sub>
                 ))}
             </Fields>
+            {g.type === "box" && (
+                <div style={{ marginTop: 8 }}>
+                    <Slider
+                        wide
+                        label="Corner roundness"
+                        title="Rounds the edges and corners. A flat plate gets round corners, like a coaster."
+                        value={boxRoundness(g)}
+                        onChange={(v) => run({ type: "geometry", target: object.id, geometry: withBoxRoundness(g, v) }, { coalesce: `shape:${object.id}` })}
+                        onCommit={endCoalesce}
+                    />
+                </div>
+            )}
         </div>
     );
 }
