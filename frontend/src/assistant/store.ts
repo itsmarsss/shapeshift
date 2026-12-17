@@ -4,6 +4,7 @@ import { useSettings } from "../settings/store";
 import { nanoid } from "nanoid";
 import { useScene, type SceneState } from "../scene/store";
 import { useAccount } from "../account/store";
+import { useFirstSteps } from "../components/firstStepsStore";
 import { runTurn } from "./agent";
 import { newTurnContext, type Activity, type TurnContext } from "./executor";
 import type { AgentInfo, WireMessage } from "@shapeshift/shared/assistant/protocol";
@@ -176,6 +177,8 @@ export const useAssistant = create<AssistantState>()((set, get) => {
             if (made.length === 1) scene.select(made[0]);
             if (made.length) showIfOffscreen(made);
             const entry = ctx.changed ? scene.past[scene.past.length - 1] : undefined;
+            // The first-steps "ask" step is done once a prompt has built something, not when it was sent.
+            if (ctx.changed) useFirstSteps.getState().mark("ask");
             patchTurn(turnId, (t) => ({ writing: null, finishedAt: Date.now(), entry: entry ?? t.entry }));
             controller = null;
             set({ running: false });
