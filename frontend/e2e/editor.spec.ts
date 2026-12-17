@@ -375,10 +375,23 @@ test('stacks a dragged shape on top of another', async ({ page }) => {
 })
 
 test('adds a ready-made object as one group', async ({ page }) => {
+  // Temporary: this passes locally but not in CI, so CI prints what the page
+  // shows when the chair should be there. Remove once fixed.
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+  page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`))
   await openEditor(page)
   await page.getByTitle('All shapes').click()
   await page.getByRole('tab', { name: 'Objects' }).click()
   await page.getByTitle('Add a chair').click()
+  await page.waitForTimeout(3000)
+  console.log('CHAIR-DEBUG', JSON.stringify({
+    errors,
+    picker: await page.getByRole('dialog', { name: 'Shapes' }).count(),
+    seats: await countNamed(page, 'Seat')(),
+    panel: (await page.locator('[data-panel="inspector"]').innerText().catch(() => 'no panel')).slice(0, 300),
+    body: (await page.locator('body').innerText()).slice(0, 1200),
+  }))
   await expect(page.getByText(/group “Chair”/)).toBeVisible()
   await expect.poll(countNamed(page, 'Seat')).toBe(1)
   await page.getByTitle('Undo').click()
