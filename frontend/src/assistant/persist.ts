@@ -24,20 +24,24 @@ const SavedTurn = z.object({
     items: z.array(
         z.discriminatedUnion("kind", [
             z.object({ kind: z.literal("text"), text: z.string() }),
+            // Older saves kept the model's thinking; it still loads, but isn't saved any more.
+            z.object({ kind: z.literal("thinking"), text: z.string() }),
             z.object({ kind: z.literal("activity"), activities: z.array(SavedActivity) }),
         ])
     ),
     status: z.enum(["running", "done", "error", "stopped"]),
-    error: z.object({ message: z.string(), retryable: z.boolean() }).optional(),
+    error: z.object({ message: z.string(), retryable: z.boolean(), quota: z.boolean().optional() }).optional(),
     note: z.string().optional(),
+    paused: z.boolean().optional(),
     startedAt: z.number(),
     finishedAt: z.number().optional(),
 });
 
+// Turns are checked one at a time, so one bad turn doesn't lose the whole chat.
 const Saved = z.object({
     version: z.literal(1),
     conversation: z.array(WireMessage),
-    turns: z.array(SavedTurn),
+    turns: z.array(z.unknown()),
 });
 
 function omit<T extends object, K extends keyof T>(value: T, ...keys: K[]): Omit<T, K> {
@@ -57,10 +61,19 @@ export function loadChat(): SavedChat | null {
             localStorage.removeItem(KEY);
             return null;
         }
+        const turns = parsed.data.turns.flatMap((raw) => {
+            const turn = SavedTurn.safeParse(raw);
+            return turn.success ? [turn.data] : [];
+        });
         return {
             conversation: parsed.data.conversation,
             // A turn that was running when the page closed can't continue.
-            turns: parsed.data.turns.map((t) => ({ ...t, writing: null, status: t.status === "running" ? "stopped" : t.status })),
+            turns: turns.map((t) => ({
+                ...t,
+                items: t.items.filter((i) => i.kind !== "thinking"),
+                writing: null,
+                status: t.status === "running" ? "stopped" : t.status,
+            })),
         };
     } catch {
         return null;
@@ -76,7 +89,8 @@ export function saveChat({ conversation, turns }: SavedChat) {
         // Snapshots are the heavy part. The model doesn't need old ones, and
         // thumbnails go first if the chat is still too big.
         const lean = conversation.map((m) => ((m.role === "tool" || m.role === "user") && m.images ? { ...m, images: undefined } : m));
-        const plainTurns = turns.map((t) => omit(t, "entry", "writing"));
+        // Thinking is only worth seeing while it happens, and the model doesn't need it back.
+        const plainTurns = turns.map((t) => ({ ...omit(t, "entry", "writing"), items: t.items.filter((i) => i.kind !== "thinking") }));
         let json = JSON.stringify({ version: 1, conversation: lean, turns: plainTurns });
         if (json.length > BUDGET) {
             const noImages = plainTurns.map((t) => ({
