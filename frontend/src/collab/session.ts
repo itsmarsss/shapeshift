@@ -148,7 +148,6 @@ function watchScene() {
         useScene.subscribe((state, prev) => {
             if (state.doc !== prev.doc && !applyingRemote) {
                 const diff = diffDocs(prev.doc, state.doc);
-                // Made for printing isn't shared in a room, so a change to only that sends nothing.
                 const ops = isEmptyDiff(diff) ? null : diffToOps(diff);
                 if (ops && !isEmptyOps(ops)) sendOps(ops);
             }
@@ -167,14 +166,17 @@ export const useCollab = create<CollabState>()((set, get) => {
             case "welcome": {
                 attempt = 0;
                 const scene = useScene.getState();
-                const roomEmpty = msg.objects.length === 0 && msg.lights.length === 0 && (msg.environment ?? "none") === "none" && !msg.animation?.tracks.length;
+                const roomEmpty =
+                    msg.objects.length === 0 && msg.lights.length === 0 && (msg.environment ?? "none") === "none" && !msg.animation?.tracks.length && !msg.forPrint;
                 if (seedOnWelcome && roomEmpty) {
-                    // A new room starts with the sharer's scene.
-                    const diff = diffDocs({ ...scene.doc, objects: [], lights: [], environment: "none", animation: emptyAnimation() }, scene.doc);
+                    // A new room starts with the sharer's scene, made for printing too.
+                    const blank = { ...scene.doc, objects: [], lights: [], environment: "none" as const, animation: emptyAnimation() };
+                    delete blank.forPrint;
+                    const diff = diffDocs(blank, scene.doc);
                     if (!isEmptyDiff(diff)) sendOps(diffToOps(diff));
                 } else {
                     applyRemote(() => {
-                        scene.applyRemote(syncDiff(scene.doc, msg.objects, msg.lights, msg.environment ?? "none", msg.animation ?? emptyAnimation()));
+                        scene.applyRemote(syncDiff(scene.doc, msg.objects, msg.lights, msg.environment ?? "none", msg.animation ?? emptyAnimation(), msg.forPrint));
                         // Edits made while offline aren't in the room's copy yet; keep them.
                         for (const ops of pending.values()) useScene.getState().applyRemote(opsToDiff(ops));
                     });
@@ -205,7 +207,11 @@ export const useCollab = create<CollabState>()((set, get) => {
                 if (get().restoring !== msg.id) return;
                 const scene = useScene.getState();
                 // A normal, undoable local edit, so it syncs to everyone.
-                scene.replaceDoc({ ...scene.doc, objects: msg.objects, lights: msg.lights });
+                const doc = { ...scene.doc, objects: msg.objects, lights: msg.lights };
+                // Older versions don't say whether they were made for printing; keep the current setting.
+                if (msg.forPrint === true) doc.forPrint = true;
+                else if (msg.forPrint === false) delete doc.forPrint;
+                scene.replaceDoc(doc);
                 set({ restoring: null });
                 return;
             }

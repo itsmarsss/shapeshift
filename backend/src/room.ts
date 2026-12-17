@@ -23,7 +23,7 @@ export class Room extends DurableObject<Env> {
     constructor(ctx: DurableObjectState, env: Env) {
         super(ctx, env);
         ctx.blockConcurrencyWhile(async () => {
-            const [objects, lights, objectOrder, lightOrder, version, chat, chatOrder, versions, versionedAt, environment, animation, messages] = await Promise.all([
+            const [objects, lights, objectOrder, lightOrder, version, chat, chatOrder, versions, versionedAt, environment, animation, messages, forPrint] = await Promise.all([
                 ctx.storage.list<SceneObject>({ prefix: "o:" }),
                 ctx.storage.list<Light>({ prefix: "l:" }),
                 ctx.storage.get<string[]>("order:o"),
@@ -36,6 +36,7 @@ export class Room extends DurableObject<Env> {
                 ctx.storage.get<Environment>("env"),
                 ctx.storage.get<Animation>("anim"),
                 ctx.storage.get<RoomMessage[]>("messages"),
+                ctx.storage.get<boolean>("print"),
             ]);
             this.messages = messages ?? [];
             this.versions = new VersionList(versions ?? []);
@@ -50,6 +51,7 @@ export class Room extends DurableObject<Env> {
             );
             this.state.environment = environment ?? "none";
             if (animation) this.state.animation = animation;
+            this.state.forPrint = forPrint ?? false;
         });
     }
 
@@ -75,6 +77,7 @@ export class Room extends DurableObject<Env> {
             lights: this.state.lights,
             environment: this.state.environment,
             animation: this.state.animation,
+            forPrint: this.state.forPrint,
             version: this.state.version,
             chat: this.state.chat,
             messages: this.messages,
@@ -120,7 +123,7 @@ export class Room extends DurableObject<Env> {
             case "getVersion": {
                 const data = await this.ctx.storage.get<VersionData>(`v:${msg.id}`);
                 if (!data) return this.send(ws, { type: "error", error: "That version is gone" });
-                return this.send(ws, { type: "version", id: msg.id, objects: data.objects, lights: data.lights });
+                return this.send(ws, { type: "version", id: msg.id, objects: data.objects, lights: data.lights, ...(data.forPrint !== undefined ? { forPrint: data.forPrint } : {}) });
             }
             case "chat": {
                 const result = this.state.recordTurn(msg.turn, peer.id);
@@ -178,6 +181,7 @@ export class Room extends DurableObject<Env> {
         };
         if (ops.environment) puts.env = ops.environment;
         if (ops.animation) puts.anim = ops.animation;
+        if (ops.forPrint !== undefined) puts.print = ops.forPrint;
         for (const { entity } of ops.objects.upsert) puts[`o:${entity.id}`] = entity;
         for (const { entity } of ops.lights.upsert) puts[`l:${entity.id}`] = entity;
         const deletes = [...ops.objects.remove.map((id) => `o:${id}`), ...ops.lights.remove.map((id) => `l:${id}`)];
@@ -187,7 +191,7 @@ export class Room extends DurableObject<Env> {
 
     // Saves the current scene as a version and tells everyone. Returns an error message on failure.
     private async saveVersion(label: string, by: string, auto: boolean): Promise<string | null> {
-        const data: VersionData = { objects: this.state.objects, lights: this.state.lights };
+        const data: VersionData = { objects: this.state.objects, lights: this.state.lights, forPrint: this.state.forPrint };
         const id = crypto.randomUUID().slice(0, 12);
         const result = this.versions.add(data, { label, at: Date.now(), by, auto }, id);
         if (!result.ok) return result.error;
