@@ -68,6 +68,9 @@ function find(selector: string): Element | null {
 export function Guide() {
     const guide = useGuide((s) => s.guide);
     const [box, setBox] = useState<Box | null>(null);
+    // A menu or picker the person opened comes first: the guide steps aside
+    // while one is open, so it never covers what they chose to do next.
+    const [covered, setCovered] = useState(false);
 
     // Follows the control as panels slide and the window resizes.
     useEffect(() => {
@@ -76,6 +79,7 @@ export function Guide() {
         const tick = () => {
             const r = find(guide.target)?.getBoundingClientRect();
             setBox((b) => (!r ? null : b && b.x === r.left && b.y === r.top && b.w === r.width && b.h === r.height ? b : { x: r.left, y: r.top, w: r.width, h: r.height }));
+            setCovered(!!find("[role='menu'], [data-popover]"));
             raf = requestAnimationFrame(tick);
         };
         tick();
@@ -111,7 +115,7 @@ export function Guide() {
 
     return (
         <AnimatePresence>
-            {guide && (
+            {guide && !covered && (
                 <m.div key={guide.target + guide.text} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                     {box && <Ring style={{ left: box.x - 4, top: box.y - 4, width: box.w + 8, height: box.h + 8 }} />}
                     <Note {...pop} role="status" style={note}>
