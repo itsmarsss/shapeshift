@@ -80,6 +80,16 @@ describe("when the assistant can't answer", () => {
         expect(busyHelp(turn.error)).toEqual({ headline: BUSY });
     });
 
+    it("keeps a shared network limit's own sign-in message, and says what still works", async () => {
+        transport.mockRejectedValueOnce(new AgentError("network_limit", "Lots of people on this network are using ShapeShift. Sign in free for your own prompts."));
+        a().send("build a castle");
+        await vi.waitFor(() => expect(a().running).toBe(false));
+        const turn = a().turns[0];
+        expect(turn.error).toMatchObject({ code: "network_limit", quota: true, retryable: false });
+        expect(busyHelp(turn.error)?.headline).toMatch(/Sign in free/);
+        expect(busyHelp(turn.error)?.more).toMatch(/Templates and quick commands/);
+    });
+
     it("can still retry a failed reply after a quick command", async () => {
         transport.mockRejectedValueOnce(new AgentError("overloaded", "Model overloaded (529)"));
         a().send("build a castle");

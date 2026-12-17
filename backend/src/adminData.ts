@@ -234,9 +234,10 @@ export async function assistantMetrics(env: Env) {
     )
         .bind(p, PLANS.pro.prompts, PLANS.free.prompts)
         .first<{ n: number }>();
+    // Monthly rows only; the visitors' daily ceilings share the table (usage.ts).
     const { results: months } = await env.DB.prepare(
         `SELECT period, SUM(CASE WHEN subject LIKE 'user:%' THEN prompts ELSE 0 END) AS people, SUM(CASE WHEN subject LIKE 'user:%' THEN 0 ELSE prompts END) AS visitors,
-            SUM(steps) AS steps FROM usage GROUP BY period ORDER BY period DESC LIMIT 12`,
+            SUM(steps) AS steps FROM usage WHERE length(period) = 7 GROUP BY period ORDER BY period DESC LIMIT 12`,
     ).all<{ period: string; people: number; visitors: number; steps: number }>();
     return {
         period: p,

@@ -36,7 +36,7 @@ const SavedTurn = z.object({
             message: z.string(),
             retryable: z.boolean(),
             quota: z.boolean().optional(),
-            code: z.enum(["bad_request", "rate_limited", "overloaded", "upstream", "not_configured", "internal", "quota", "network", "aborted", "timeout"]).optional().catch(undefined),
+            code: z.enum(["bad_request", "rate_limited", "overloaded", "upstream", "not_configured", "internal", "quota", "network_limit", "guests_busy", "network", "aborted", "timeout"]).optional().catch(undefined),
         })
         .optional(),
     local: z.object({ done: z.boolean() }).optional(),

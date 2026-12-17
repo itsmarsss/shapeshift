@@ -1,5 +1,7 @@
 import type { AgentErrorCode, AgentEvent, AgentInfo, AgentRequest, StopReason, WireAssistantMessage } from "@shapeshift/shared/assistant/protocol";
 import { aiStepResult } from "@shapeshift/shared/assistant/aiStream";
+import { GUEST_LIMIT_MESSAGES } from "@shapeshift/shared/billing/plans";
+import { deviceHeaders } from "../account/device";
 
 export type StepResult = { message: WireAssistantMessage; stop: StopReason; model: string };
 
@@ -25,6 +27,9 @@ export class AgentError extends Error {
     }
 }
 
+// Limits that signing in (or upgrading) gets past, rather than trying again.
+export const isQuota = (code: AgentError["code"]) => code === "quota" || code === "network_limit" || code === "guests_busy";
+
 const ENDPOINT = "/api/agent";
 // The model can think for a while before its first token, so this only fires
 // when the connection goes completely quiet.
@@ -39,6 +44,8 @@ const MESSAGES: Record<AgentError["code"], string> = {
     not_configured: "The assistant isn't set up on this server.",
     internal: "Something went wrong on the server.",
     quota: "You've used this month's assistant prompts.",
+    network_limit: GUEST_LIMIT_MESSAGES.network_limit,
+    guests_busy: GUEST_LIMIT_MESSAGES.guests_busy,
     network: "Couldn't reach the server. Check your connection.",
     aborted: "Stopped.",
     timeout: "The assistant took too long to answer.",
@@ -168,7 +175,8 @@ export const makeHttpTransport = (endpoint: string): Transport => async (request
         try {
             const response = await fetch(endpoint, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                // The browser id counts a visitor's prompts apart from others on their network.
+                headers: { "Content-Type": "application/json", ...deviceHeaders() },
                 body,
                 signal: controller.signal,
             });

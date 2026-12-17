@@ -21,4 +21,8 @@ interface Env {
     // Cloudflare API token with Account Analytics: Read, and the account id.
     ANALYTICS_TOKEN?: string;
     ANALYTICS_ACCOUNT_ID?: string;
+    // Assistant prompts a day all visitors together may use, overriding
+    // GUEST_LIMITS.allPerDay in shared/billing/plans.ts. Worth raising on a
+    // paid Workers AI plan or with ANTHROPIC_API_KEY set.
+    GUEST_DAILY_PROMPTS?: string;
 }

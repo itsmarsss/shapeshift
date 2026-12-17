@@ -4,7 +4,7 @@ import { handleAccounts } from "./accounts";
 import { handleScenes } from "./scenes";
 import { handleWaitlist } from "./waitlist";
 import { handleExplore, handlePublic, sharePage } from "./publicScenes";
-import { handleUsage } from "./usage";
+import { handleUsage, pruneDailyUsage } from "./usage";
 import { handleTelemetry } from "./telemetry";
 import { handleFeedback } from "./feedback";
 import { handleBilling } from "./billing";
@@ -56,5 +56,6 @@ export default {
     },
     async scheduled(_controller, env, ctx) {
         ctx.waitUntil(sendErrorDigest(env).catch((err) => console.error("Error digest failed", err)));
+        ctx.waitUntil(pruneDailyUsage(env).catch((err) => console.error("Pruning daily usage failed", err)));
     },
 } satisfies ExportedHandler<Env>;

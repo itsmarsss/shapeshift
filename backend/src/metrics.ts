@@ -54,9 +54,10 @@ export async function databaseMetrics(env: Env, days: number) {
     }>();
     const paying = plans.filter((p) => p.plan === "pro" && p.status !== "manual").reduce((n, p) => n + p.n, 0);
 
+    // Monthly rows only; the visitors' daily ceilings share the table (usage.ts).
     const { results: prompts } = await env.DB.prepare(
         `SELECT period, SUM(CASE WHEN subject LIKE 'user:%' THEN prompts ELSE 0 END) AS people, SUM(CASE WHEN subject LIKE 'user:%' THEN 0 ELSE prompts END) AS visitors
-         FROM usage GROUP BY period ORDER BY period DESC LIMIT 6`,
+         FROM usage WHERE length(period) = 7 GROUP BY period ORDER BY period DESC LIMIT 6`,
     ).all<{ period: string; people: number; visitors: number }>();
 
     const storage = await env.DB.prepare("SELECT COUNT(*) AS scenes, COALESCE(SUM(size), 0) AS bytes FROM scenes").first<{ scenes: number; bytes: number }>();

@@ -3,7 +3,7 @@ import { anthropicProvider } from "./anthropic";
 import { ProviderError, type Provider } from "./provider";
 import { workersAiProvider } from "./workersAi";
 import { quotaMessage, refund, spend, subjectFor } from "./usage";
-import type { PlanId } from "@shapeshift/shared/billing/plans";
+import { GUEST_LIMIT_MESSAGES, type PlanId } from "@shapeshift/shared/billing/plans";
 import { MODELS, choiceOf, type ModelId } from "@shapeshift/shared/assistant/models";
 
 // Pro gets the most capable model; everyone else a strong, cheaper one, which
@@ -43,6 +43,8 @@ const STATUS: Record<AgentErrorCode, number> = {
     not_configured: 503,
     internal: 500,
     quota: 402,
+    network_limit: 429,
+    guests_busy: 429,
 };
 
 function fail(code: AgentErrorCode, error: string, retryAfter?: number) {
@@ -98,7 +100,8 @@ export async function agentStep(request: Request, env: Env, lab?: Provider): Pro
     // Only a new message from the person counts as a prompt; the steps that
     // follow it carry tool results.
     const fresh = !lab && messages[messages.length - 1].role === "user";
-    if (!lab && !(await spend(env, subject, fresh, cost))) return fail("quota", quotaMessage(subject.plan));
+    const blocked = lab ? null : await spend(env, subject, fresh, cost);
+    if (blocked) return fail(blocked, blocked === "quota" ? quotaMessage(subject.plan) : GUEST_LIMIT_MESSAGES[blocked]);
 
     // Workers AI: its stream goes straight to the browser, which reads it
     // (shared/assistant/aiStream.ts). Reading it here took more CPU than the
