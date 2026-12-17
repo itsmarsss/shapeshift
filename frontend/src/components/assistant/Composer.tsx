@@ -282,7 +282,8 @@ export const Composer = forwardRef<ComposerHandle, { extra?: React.ReactNode; pl
             onDragLeave={() => setDropping(false)}
             onDrop={(e) => {
                 setDropping(false);
-                if (!e.dataTransfer.files.length) return;
+                // Anything but images is left for the editor, which adds model files.
+                if (![...e.dataTransfer.files].some((f) => f.type.startsWith("image/"))) return;
                 e.preventDefault();
                 void attach(e.dataTransfer.files);
             }}

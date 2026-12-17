@@ -33,7 +33,9 @@ import {
     TrayArrowDown,
 } from "@phosphor-icons/react";
 import { useScene } from "../scene/store";
-import { download, exportGLB, exportName, importModel, parseSceneFile, saveSceneFile } from "../scene/io";
+import { download, exportGLB, exportName, parseSceneFile, saveSceneFile } from "../scene/io";
+import { addModelFile } from "../scene/addModel";
+import { MODEL_ACCEPT } from "../scene/modelImport";
 import { takeSnapshot } from "../viewport/snapshot";
 import { useUI } from "../ui/store";
 import { toggleInspector, useInspectorVisible } from "../ui/inspector";
@@ -456,16 +458,10 @@ export function Topbar() {
         frameScene();
     }
 
-    async function onImport(e: React.ChangeEvent<HTMLInputElement>) {
+    function onImport(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
         e.target.value = "";
-        if (!file) return;
-        try {
-            const objects = await importModel(file);
-            if (objects.length) run({ type: "insert", objects });
-        } catch {
-            toast("Couldn't read that model. Use a .glb or .gltf file.");
-        }
+        if (file) void addModelFile(file);
     }
 
     function startNew() {
@@ -491,7 +487,7 @@ export function Topbar() {
         { label: "Open scene file", icon: <FolderOpen size={18} />, onClick: () => openRef.current?.click() },
         "-",
         { label: "Download scene file", icon: <FloppyDisk size={18} />, onClick: () => saveSceneFile(useScene.getState().doc) },
-        { label: "Import model", icon: <TrayArrowDown size={18} />, onClick: () => importRef.current?.click() },
+        { label: "Add a 3D model file", icon: <TrayArrowDown size={18} />, onClick: () => importRef.current?.click() },
         "-",
         { label: "Save image", icon: <Camera size={18} />, onClick: saveImage, ...needsShapes },
         { label: "Download for other 3D apps (.glb)", icon: <Export size={18} />, onClick: () => exportGLB(useScene.getState().doc), ...needsShapes },
@@ -550,7 +546,7 @@ export function Topbar() {
                         <PrintDialog onClose={() => setPrinting(false)} />
                     </Suspense>
                 )}
-                <input ref={importRef} type="file" accept=".glb,.gltf" hidden onChange={onImport} />
+                <input ref={importRef} type="file" accept={MODEL_ACCEPT} hidden onChange={onImport} />
             </Group>
             {/* The middle stays clear on bigger screens: there are no modes to
                 switch between. Preview is the eye by the view cube. */}

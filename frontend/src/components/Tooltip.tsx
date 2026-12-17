@@ -28,6 +28,7 @@ const ABOUT = new Map<string, string>([
     ["Fit everything in view", "Moves the camera so everything is in view (F)"],
     ["Fit the selection in view", "Moves the camera so the selection is in view (F)"],
     ["Reset the view", "Back to the camera's starting angle"],
+    ["Add a 3D model file", "Adds an STL, OBJ, GLB or glTF file. You can also drop one on the editor"],
     ["Export for 3D printing", "Saves an STL at the size you choose"],
     ["Start from a template", "Opens a ready-made scene to change"],
     ["Send feedback", "Tell us what's working and what isn't"],
