@@ -9,7 +9,7 @@ const field = (page: Page, label: string, index = 0) =>
 const pick = async (page: Page, name: string) => {
   await page.keyboard.press('Escape')
   const row = page.getByRole('list', { name: 'Objects' }).getByRole('button', { name, exact: true })
-  if (!(await row.isVisible())) await page.getByTitle('Inspector').click()
+  if (!(await row.isVisible())) await page.getByTitle('Details').click()
   await row.click()
 }
 

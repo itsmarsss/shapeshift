@@ -8,10 +8,32 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="ShapeShift is a 3D editor in the browser that you can drive with your hands, your voice or plain language." />
-    <meta name="theme-color" content="#0d0e10" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f4f5" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e10" />
     <meta property="og:title" content="ShapeShift" />
     <meta property="og:description" content="A 3D editor in the browser that you can drive with your hands, your voice or plain language." />
     <title>ShapeShift</title>
+    <!-- The page's colors before the app loads, so a dark theme doesn't flash
+         white first. The app's own styles take over once it mounts. -->
+    <style>
+      html { background: #0d0e10; color-scheme: dark; }
+      html[data-theme="light"] { background: #f4f4f5; color-scheme: light; }
+    </style>
+    <script>
+      // The theme chosen in Settings (kept by the settings store), or the
+      // system's. Like settings/theme.ts, only an explicit light preference
+      // means light.
+      (function () {
+        var theme;
+        try {
+          theme = JSON.parse(localStorage.getItem("shapeshift-settings") || "{}").state.theme;
+        } catch (e) {}
+        if (theme !== "light" && theme !== "dark") {
+          theme = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body>
     <noscript>ShapeShift needs JavaScript to run.</noscript>
