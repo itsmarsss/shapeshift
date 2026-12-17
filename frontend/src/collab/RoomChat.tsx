@@ -88,7 +88,7 @@ const Line = styled.li<{ $mine: boolean }>`
         margin: 0;
         padding: 7px 10px;
         border-radius: 12px;
-        background: ${(p) => (p.$mine ? "var(--accent)" : "var(--surface-raised)")};
+        background: ${(p) => (p.$mine ? "var(--accent-fill)" : "var(--surface-raised)")};
         color: ${(p) => (p.$mine ? "var(--accent-text)" : "var(--text)")};
         line-height: 1.4;
         white-space: pre-wrap;
@@ -114,7 +114,7 @@ const Form = styled.form`
         place-items: center;
         border: 0;
         border-radius: var(--radius);
-        background: var(--accent);
+        background: var(--accent-fill);
         color: var(--accent-text);
     }
     button:disabled {

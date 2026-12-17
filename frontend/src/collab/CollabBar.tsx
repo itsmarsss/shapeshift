@@ -5,12 +5,13 @@ import { useCopy, useDismiss } from "../ui/hooks";
 import { AnimatePresence } from "motion/react";
 import { drop } from "../ui/motion";
 import styled from "styled-components";
-import { ArrowCounterClockwise, Check, ClockCounterClockwise, Copy, FloppyDisk, SignOut, UsersThree } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, Check, ClockCounterClockwise, Copy, Eye, FloppyDisk, SignOut, UsersThree } from "@phosphor-icons/react";
 import { useShallow } from "zustand/react/shallow";
 import { Avatar, Button, Input, Popover } from "../components/ui";
 import { roomLink, useCollab } from "./session";
 import { COMPACT } from "../ui/compact";
 import { RoomChatButton } from "./RoomChat";
+import { useAccount } from "../account/store";
 import type { Peer } from "@shapeshift/shared/collab/protocol";
 
 const Wrap = styled.div`
@@ -21,6 +22,8 @@ const Wrap = styled.div`
     margin-right: 6px;
 `;
 
+// Quiet on purpose: an outline like the other top bar buttons, so it
+// doesn't shout over an empty scene.
 const ShareButton = styled.button<{ $live: boolean }>`
     display: inline-flex;
     align-items: center;
@@ -28,13 +31,13 @@ const ShareButton = styled.button<{ $live: boolean }>`
     height: 30px;
     padding: 0 10px 0 ${(p) => (p.$live ? "4px" : "10px")};
     border-radius: var(--radius);
-    border: 1px solid ${(p) => (p.$live ? "var(--border-strong)" : "transparent")};
-    background: ${(p) => (p.$live ? "transparent" : "var(--accent)")};
-    color: ${(p) => (p.$live ? "var(--text)" : "var(--accent-text)")};
+    border: 1px solid var(--border-strong);
+    background: transparent;
+    color: var(--text);
     font-weight: 500;
 
     &:hover {
-        opacity: 0.9;
+        background: var(--surface-hover);
     }
     @media (max-width: 380px) {
         padding: 0 7px 0 ${(p) => (p.$live ? "4px" : "7px")};
@@ -219,6 +222,73 @@ const Note = styled.div<{ $error?: boolean }>`
     color: ${(p) => (p.$error ? "var(--danger)" : "var(--text-muted)")};
 `;
 
+const Divider = styled.hr`
+    height: 1px;
+    margin: 0;
+    border: 0;
+    background: var(--border);
+`;
+
+type Shared = { id: string; link: string };
+
+// A link people can look at but not change. It saves the scene to the cloud
+// first (signing in if needed), then turns on its public link. The link is
+// kept by CollabBar so it is still there when the popover opens again.
+function ViewLink({ shared, setShared, onSignIn }: { shared: Shared | null; setShared: (s: Shared) => void; onSignIn: () => void }) {
+    const user = useAccount((s) => s.user);
+    const cloudId = useAccount((s) => s.cloudId);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const { copied, copy } = useCopy(1500);
+    // Opening another scene makes the old link the wrong one.
+    const link = shared && shared.id === cloudId ? shared.link : null;
+
+    async function getLink() {
+        const account = useAccount.getState();
+        if (!user) {
+            account.setShowSignIn(true);
+            onSignIn();
+            return;
+        }
+        setBusy(true);
+        setError(null);
+        try {
+            await account.saveToCloud();
+            const { cloudId: id, save, saveError } = useAccount.getState();
+            if (!id || save === "error") throw new Error(saveError ?? "Couldn't save the scene.");
+            const url = await account.setShared(id, true);
+            if (!url) throw new Error("Couldn't make a link.");
+            setShared({ id, link: url });
+            void copy(url);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Something went wrong.");
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return (
+        <div>
+            <b>Show it to others</b>
+            <Note style={{ marginTop: 4, marginBottom: 8 }}>People with the link can look around but not change anything.</Note>
+            {link ? (
+                <Row>
+                    <Input readOnly aria-label="View-only link" value={link} onFocus={(e) => e.target.select()} />
+                    <Button $variant="primary" onClick={() => void copy(link)} title="Copy link">
+                        {copied ? <Check size={16} /> : <Copy size={16} />}
+                    </Button>
+                </Row>
+            ) : (
+                <Button $variant="primary" style={{ width: "100%" }} disabled={busy} onClick={() => void getLink()}>
+                    <Eye size={16} />
+                    {busy ? "Getting a link…" : "Get a view-only link"}
+                </Button>
+            )}
+            {error && <Note $error style={{ marginTop: 6 }}>{error}</Note>}
+        </div>
+    );
+}
+
 const STATUS_TEXT: Record<string, string> = {
     connecting: "Connecting…",
     reconnecting: "Reconnecting…",
@@ -238,6 +308,7 @@ export function CollabBar() {
     const rename = useCollab((s) => s.rename);
     const [open, setOpen] = useState(false);
     const { copied, copy: copyText } = useCopy(1500);
+    const [viewLink, setViewLink] = useState<Shared | null>(null);
     const [draftName, setDraftName] = useState(name);
     const wrap = useRef<HTMLDivElement>(null);
 
@@ -284,12 +355,14 @@ export function CollabBar() {
                     // change of state (the scene goes live for everyone with
                     // the link), not something to walk into by accident.
                     <Panel {...drop} style={{ transformOrigin: "top right" }} role="dialog" aria-label="Share">
+                        <ViewLink shared={viewLink} setShared={setViewLink} onSignIn={() => setOpen(false)} />
+                        <Divider />
                         <div>
                             <b>Build together, live</b>
-                            <Note style={{ marginTop: 4 }}>Start a room and you get a link. Anyone who opens it edits this scene with you, as it happens. You can leave the room whenever you like.</Note>
+                            <Note style={{ marginTop: 4 }}>Anyone with the link can edit this scene with you, live.</Note>
                         </div>
                         <Button
-                            $variant="primary"
+                            $variant="outline"
                             onClick={() => {
                                 share();
                                 setDraftName(useCollab.getState().name);
