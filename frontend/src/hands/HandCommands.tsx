@@ -7,6 +7,7 @@ import { toggleVoice, useVoice } from "../ui/voice";
 import { PoseTracker, type Pose } from "./poses";
 import { live, useHands } from "./tracker";
 import { useHandToast } from "./menu";
+import { Announce } from "./Announce";
 
 
 const pop = keyframes`
@@ -34,6 +35,9 @@ const Toast = styled.div`
 `;
 
 type Notice = { id: number; pose: Pose | null; text: string };
+
+// Long enough to read: a short note goes quickly, a sentence stays longer.
+const showFor = (text: string) => Math.max(1400, text.length * 70);
 
 function perform(pose: Pose): string {
     const scene = useScene.getState();
@@ -92,7 +96,7 @@ export function HandCommands() {
         const stop = useHandToast.subscribe(({ text }) => {
             setNotice({ id: ++counter.current, pose: null, text });
             clearTimeout(hide);
-            hide = setTimeout(() => setNotice(null), 1400);
+            hide = setTimeout(() => setNotice(null), showFor(text));
         });
         return () => {
             stop();
@@ -100,7 +104,16 @@ export function HandCommands() {
         };
     }, []);
 
-    if (!notice || status !== "running") return null;
+    const shown = notice && status === "running" ? notice : null;
+    return (
+        <>
+            <Announce>{shown?.text ?? ""}</Announce>
+            {shown && <NoticePill key={shown.id} notice={shown} />}
+        </>
+    );
+}
+
+function NoticePill({ notice }: { notice: Notice }) {
     const Icon =
         notice.pose === null
             ? HandGrabbing
@@ -112,7 +125,7 @@ export function HandCommands() {
                 ? Cube
                 : ArrowUUpLeft;
     return (
-        <Toast key={notice.id} role="status">
+        <Toast aria-hidden>
             <Icon size={16} weight="bold" />
             {notice.text}
         </Toast>
