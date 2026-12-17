@@ -2,13 +2,16 @@ import styled, { css } from "styled-components";
 import { shimmer, spin } from "../../ui/keyframes";
 import { Avatar, Button } from "../ui";
 import { initials } from "../../ui/format";
-import { ArrowClockwise, ArrowCounterClockwise, CircleNotch, Info, WarningCircle } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowCounterClockwise, Check, CircleNotch, Info, WarningCircle } from "@phosphor-icons/react";
 import { useScene } from "../../scene/store";
-import { countChanges, useAssistant, type Turn } from "../../assistant/store";
+import { countChanges, lastAsked, useAssistant, type Turn } from "../../assistant/store";
 import { useAccount } from "../../account/store";
 import { ActivityList } from "./ActivityList";
 import { Thinking } from "./Thinking";
 import { RichText } from "./RichText";
+import { FixChips } from "./FixChips";
+import { BusyOptions } from "./BusyOptions";
+import { busyHelp } from "../../assistant/busy";
 
 
 const Root = styled.section`
@@ -187,13 +190,27 @@ function TurnHistoryButton({ turn }: { turn: Turn }) {
     return null;
 }
 
-export function TurnView({ turn, last }: { turn: Turn; last: boolean }) {
+const More = styled.div`
+    color: var(--text-muted);
+`;
+
+/**
+ * One request and its reply. `checks` shows fix chips for what the reply
+ * built (only on the newest reply that changed things, so old ones don't
+ * nag).
+ */
+export function TurnView({ turn, last, checks }: { turn: Turn; last: boolean; checks?: boolean }) {
     const retry = useAssistant((s) => s.retry);
     const send = useAssistant((s) => s.send);
     const running = useAssistant((s) => s.running);
     const changes = countChanges(turn);
     const mine = last && !turn.remote;
+    // A failed reply keeps its Retry and what still works, even after quick commands below it.
+    const failed = useAssistant((s) => !turn.remote && lastAsked(s.turns)?.id === turn.id);
     const quota = turn.error?.quota;
+    const help = turn.status === "error" ? busyHelp(turn.error) : null;
+    // A quick command that worked needs no words; one that couldn't says why.
+    const quiet = turn.local?.done;
 
     return (
         <Root>
@@ -220,7 +237,7 @@ export function TurnView({ turn, last }: { turn: Turn; last: boolean }) {
             )}
             {turn.remote ? <RemotePrompt $color={turn.author!.color}>{turn.prompt}</RemotePrompt> : <Prompt>{turn.prompt}</Prompt>}
             <Body>
-                {turn.items.map((item, i) =>
+                {!quiet && turn.items.map((item, i) =>
                     item.kind === "text" ? (
                         <RichText key={i} text={item.text} />
                     ) : item.kind === "thinking" ? (
@@ -252,16 +269,28 @@ export function TurnView({ turn, last }: { turn: Turn; last: boolean }) {
                     // Running out of prompts isn't a failure, so it's a calm note.
                     <Note $tone={quota ? undefined : "error"} role={!quota && last && (turn.finishedAt ?? 0) > PAGE_OPENED ? "alert" : undefined}>
                         {quota ? <Info size={14} /> : <WarningCircle size={14} weight="fill" />}
-                        <div style={{ flex: 1 }}>{turn.error.message}</div>
-                        {mine && quota && <QuotaAction />}
-                        {mine && turn.error.retryable && (
+                        <div style={{ flex: 1 }}>
+                            {help?.headline ?? turn.error.message}
+                            {help?.more && <More>{help.more}</More>}
+                        </div>
+                        {failed && quota && <QuotaAction />}
+                        {failed && turn.error.retryable && (
                             <Action onClick={retry} disabled={running}>
                                 Retry
                             </Action>
                         )}
                     </Note>
                 )}
-                {turn.status !== "running" && changes > 0 && (
+                {help && failed && <BusyOptions />}
+                {checks && !turn.remote && turn.status !== "running" && turn.touched?.length ? <FixChips touched={turn.touched} /> : null}
+                {turn.local ? (
+                    <Meta>
+                        {turn.local.done && <Check size={12} weight="bold" />}
+                        <span>{turn.local.done ? "Done, no prompt used" : "No prompt used"}</span>
+                        <span style={{ flex: 1 }} />
+                        {!turn.remote && <TurnHistoryButton turn={turn} />}
+                    </Meta>
+                ) : turn.status !== "running" && changes > 0 && (
                     <Meta>
                         <span>{changes === 1 ? "1 change" : `${changes} changes`}</span>
                         <span style={{ flex: 1 }} />

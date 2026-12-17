@@ -16,6 +16,8 @@ import { track } from "../telemetry";
 import { loadCsg } from "../scene/csg";
 import { STAGGER_MS } from "../scene/spawn";
 import { showIfOffscreen } from "../viewport/frame";
+import { routeQuickCommand } from "./quickCommands";
+import { runQuickCommand } from "./runQuickCommand";
 
 type HistoryEntry = SceneState["past"][number];
 
@@ -37,7 +39,13 @@ export type Turn = {
     items: TurnItem[];
     status: TurnStatus;
     // `quota` is set when the monthly allowance ran out, to offer a way to get more.
-    error?: { message: string; retryable: boolean; quota?: boolean };
+    // `code` says why, so a busy or unset-up assistant can offer what works without it.
+    error?: { message: string; retryable: boolean; quota?: boolean; code?: AgentError["code"] };
+    // Done by the editor itself (a quick command like "make it red"), without
+    // asking the model or using a prompt. `done` is false when it couldn't.
+    local?: { done: boolean };
+    // The objects the reply added or changed, which its fix chips check.
+    touched?: string[];
     note?: string;
     // Stopped partway through a big job; "Keep going" picks it up.
     paused?: boolean;
@@ -51,6 +59,12 @@ export type Turn = {
 export const countChanges = (turn: Turn) =>
     turn.items.reduce((n, item) => n + (item.kind === "activity" ? item.activities.filter((a) => a.changed).length : 0), 0);
 
+// This person's newest message that went to the model. Quick commands after a
+// failed reply don't take away its Retry.
+export function lastAsked(turns: Turn[]): Turn | undefined {
+    for (let i = turns.length - 1; i >= 0; i--) if (!turns[i].remote && !turns[i].local) return turns[i];
+}
+
 // Models offered by the server that aren't shown to people: they're for the
 // Model lab, and stop early too often for beginners.
 export const HIDDEN_MODELS: readonly string[] = ["gpt-oss"];
@@ -62,6 +76,8 @@ type AssistantState = {
     // True for a few moments after New chat, while it can still be undone.
     cleared: boolean;
     send: (prompt: string, attachments?: Attachment[]) => void;
+    // Does a message as a quick command, when it clearly is one. True when it did.
+    quick: (message: string) => boolean;
     retry: () => void;
     stop: () => void;
     reset: () => void;
@@ -182,6 +198,7 @@ export const useAssistant = create<AssistantState>()((set, get) => {
                         message: error.message,
                         retryable: error.code !== "bad_request" && error.code !== "not_configured" && error.code !== "quota",
                         ...(error.code === "quota" ? { quota: true } : {}),
+                        code: error.code,
                     },
                 }));
             if (error.code !== "aborted" && !(err instanceof AgentError)) console.error(err);
@@ -196,7 +213,8 @@ export const useAssistant = create<AssistantState>()((set, get) => {
             const entry = ctx.changed ? scene.past[scene.past.length - 1] : undefined;
             // The first-steps "ask" step is done once a prompt has built something, not when it was sent.
             if (ctx.changed) useFirstSteps.getState().mark("ask");
-            patchTurn(turnId, (t) => ({ writing: null, finishedAt: Date.now(), entry: entry ?? t.entry }));
+            const touched = ctx.changed ? [...ctx.touched] : undefined;
+            patchTurn(turnId, (t) => ({ writing: null, finishedAt: Date.now(), entry: entry ?? t.entry, touched: touched ?? t.touched }));
             controller = null;
             set({ running: false });
             saveChat({ conversation, turns: get().turns.filter((t) => !t.remote) });
@@ -210,6 +228,9 @@ export const useAssistant = create<AssistantState>()((set, get) => {
         cleared: false,
 
         send: (raw, attachments = []) => {
+            // Short commands are done here, with no prompt used. Pictures
+            // always go to the model.
+            if (!attachments.length && get().quick(raw)) return;
             track("assistant_prompt");
             get().forgetReset();
             // The assistant may combine shapes; have the cutting library ready.
@@ -238,9 +259,43 @@ export const useAssistant = create<AssistantState>()((set, get) => {
             void drive(id, prompt, attachments.map((a) => a.data));
         },
 
+        quick: (raw) => {
+            const message = raw.trim();
+            if (!message || get().running) return false;
+            const before = useScene.getState();
+            const command = routeQuickCommand(message, before.selectedIds.length);
+            if (!command) return false;
+            const startedAt = Date.now();
+            const top = before.past[before.past.length - 1];
+            const result = runQuickCommand(command);
+            // Closing the assistant needs no reply.
+            if (!result.text) return true;
+            const after = useScene.getState();
+            const newTop = after.past[after.past.length - 1];
+            // Its own undo step, so the turn's Undo button works like a reply's.
+            const entry = command.type !== "undo" && command.type !== "redo" && newTop !== top ? newTop : undefined;
+            const collab = useCollab.getState();
+            const author = collab.status === "live" && collab.you ? { id: collab.you.id, name: collab.name || collab.you.name, color: collab.you.color } : undefined;
+            const turn: Turn = {
+                id: nanoid(8),
+                ...(author ? { author } : {}),
+                prompt: message,
+                items: [{ kind: "text", text: result.text }],
+                status: "done",
+                local: { done: result.done },
+                writing: null,
+                startedAt,
+                finishedAt: Date.now(),
+                ...(entry ? { entry } : {}),
+            };
+            get().forgetReset();
+            set((s) => ({ turns: [...s.turns, turn] }));
+            saveChat({ conversation, turns: get().turns.filter((t) => !t.remote) });
+            return true;
+        },
+
         retry: () => {
-            const local = get().turns.filter((t) => !t.remote);
-            const last = local[local.length - 1];
+            const last = lastAsked(get().turns);
             if (!last || last.status !== "error" || get().running || !context) return;
             patchTurn(last.id, () => ({ status: "running", error: undefined }));
             void drive(last.id);
