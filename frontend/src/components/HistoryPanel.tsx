@@ -10,6 +10,7 @@ import { COMPACT, useCompact } from "../ui/compact";
 import { IconButton, Panel, PanelHeader, PanelTitle } from "./ui";
 import { DockToggle } from "./Dock";
 import { useDockPanel } from "../ui/useDockLayout";
+import { touchOnly } from "../ui/touch";
 
 const Root = styled(Panel)`
     top: calc(var(--topbar) + var(--gap));
@@ -88,6 +89,7 @@ export function HistoryPanel() {
     const future = useScene((s) => s.future);
     const travel = useScene((s) => s.travel);
     const currentRef = useRef<HTMLLIElement>(null);
+    const tap = useMemo(() => (touchOnly() ? "Tap" : "Click"), []);
 
     // Oldest first, like reading down a list of what happened.
     const steps = useMemo(
@@ -139,8 +141,9 @@ export function HistoryPanel() {
                     </List>
                     <Note>
                         {steps.length === 0
-                            ? "Your changes will show up here. Click one to go back to it."
-                            : "Click a step to go back to it. Faded steps can be brought back until you make a new change."}
+                            ? `Your changes will show up here. ${tap} one to go back to it.`
+                            : `${tap} a step to go back to it.`}
+                        {future.length > 0 && " Faded steps come back until you make a new change."}
                     </Note>
                 </Root>
             )}

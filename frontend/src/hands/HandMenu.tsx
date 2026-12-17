@@ -68,11 +68,20 @@ const SHAPE_ITEMS: Item[] = [
 ];
 
 // Wide enough that the choices around the ring sit well apart, so a shaky
-// hand doesn't land on the one next to it. Ten at most on a ring.
-const RADIUS = 156;
+// hand doesn't land on the one next to it. Ten at most on a ring. A small
+// screen gets a smaller ring, so all of it fits.
+const MAX_RADIUS = 156;
+const MIN_RADIUS = 96;
+const radiusFor = (width: number, height: number) => Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, (Math.min(width, height) - 120) / 2));
+// Room kept between the ring's middle and an edge: the ring, half a choice and
+// a little margin. A share of the window comes back.
+const clampCenter = (at: number, size: number, radius: number) => {
+    const room = radius + 44;
+    return size <= room * 2 ? 0.5 : Math.min(Math.max(at * size, room), size - room) / size;
+};
 const HIT = 44;
 // Moving the hand this far past the ring, losing it, or waiting closes the menu.
-const LEAVE = RADIUS + 110;
+const LEAVE_PAST = 110;
 const LOST_MS = 500;
 const IDLE_MS = 6000;
 
@@ -83,8 +92,6 @@ const grow = keyframes`
 
 const Ring = styled.div`
     position: absolute;
-    width: ${RADIUS * 2 + 80}px;
-    height: ${RADIUS * 2 + 80}px;
     transform: translate(-50%, -50%);
     pointer-events: none;
     z-index: 70;
@@ -116,9 +123,9 @@ const Option = styled.div<{ $hover: boolean; $off: boolean }>`
     align-items: center;
     justify-content: center;
     gap: 2px;
-    background: ${(p) => (p.$hover ? "var(--accent)" : "var(--surface)")};
+    background: ${(p) => (p.$hover ? "var(--accent-fill)" : "var(--surface)")};
     color: ${(p) => (p.$hover ? "var(--accent-text)" : "var(--text)")};
-    border: 1px solid ${(p) => (p.$hover ? "var(--accent)" : "var(--border-strong)")};
+    border: 1px solid ${(p) => (p.$hover ? "var(--accent-fill)" : "var(--border-strong)")};
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
     // Choices that need a selected shape fade until there is one.
     opacity: ${(p) => (p.$off ? 0.4 : 1)};
@@ -138,6 +145,8 @@ export function HandMenu() {
     const hover = useHandMenu((s) => s.hover);
     const hasSelection = useScene((s) => s.selectedIds.length > 0);
     const layer = useRef<HTMLDivElement>(null);
+    // The layer covers the whole window, so the window's size is the layer's.
+    const radius = radiusFor(window.innerWidth, window.innerHeight);
 
     useEffect(() => {
         if (status !== "running") return;
@@ -164,7 +173,11 @@ export function HandMenu() {
                     lostSince = null;
                     // The other hand holding a shape makes it that shape's menu.
                     const forShape = live.hands.some((h) => h.handedness !== hand.handedness && h.pinching) && useScene.getState().selectedIds.length > 0;
-                    useHandMenu.setState({ open: { handedness: hand.handedness, x: hand.x, y: hand.y, pinchId: hand.pinchId, forShape }, hover: null });
+                    // Near an edge the ring moves in so every choice stays on screen.
+                    const radius = radiusFor(rect.width, rect.height);
+                    const x = clampCenter(hand.x, rect.width, radius);
+                    const y = clampCenter(hand.y, rect.height, radius);
+                    useHandMenu.setState({ open: { handedness: hand.handedness, x, y, palm: { x: hand.x, y: hand.y }, pinchId: hand.pinchId, forShape }, hover: null });
                 }
                 return;
             }
@@ -178,20 +191,21 @@ export function HandMenu() {
             lostSince = null;
             const dx = (hand.x - menu.open.x) * rect.width;
             const dy = (hand.y - menu.open.y) * rect.height;
-            if (Math.hypot(dx, dy) > LEAVE || now - openedAt > IDLE_MS) return close();
+            const radius = radiusFor(rect.width, rect.height);
+            if (Math.hypot(dx, dy) > radius + LEAVE_PAST || now - openedAt > IDLE_MS) return close();
 
             const items = menu.open.forShape ? SHAPE_ITEMS : ITEMS;
             let near: number | null = null;
             items.forEach((_, i) => {
                 const a = (i / items.length) * Math.PI * 2 - Math.PI / 2;
-                if (Math.hypot(dx - Math.cos(a) * RADIUS, dy - Math.sin(a) * RADIUS) < HIT) near = i;
+                if (Math.hypot(dx - Math.cos(a) * radius, dy - Math.sin(a) * radius) < HIT) near = i;
             });
             if (near !== menu.hover) useHandMenu.setState({ hover: near });
 
             // A new pinch picks what the hand is over, or closes the menu.
             if (hand.pinching && hand.pinchId !== menu.open.pinchId) {
                 const item = near === null ? null : items[near];
-                const at = { x: menu.open.x, y: menu.open.y };
+                const at = menu.open.palm;
                 close();
                 useHandMenu.setState({ spent: { handedness: hand.handedness, pinchId: hand.pinchId } });
                 if (item && !(item.needsSelection && !useScene.getState().selectedIds.length)) item.act(at);
@@ -209,7 +223,7 @@ export function HandMenu() {
         // shares of the window, not of the view between the docked panels.
         <div ref={layer} style={{ position: "fixed", inset: 0, pointerEvents: "none" }}>
             {open && (
-                <Ring role="menu" aria-label="Hand menu" style={{ left: `${open.x * 100}%`, top: `${open.y * 100}%` }}>
+                <Ring role="menu" aria-label="Hand menu" style={{ left: `${open.x * 100}%`, top: `${open.y * 100}%`, width: radius * 2 + 80, height: radius * 2 + 80 }}>
                     <Hint>{open.forShape ? "Pinch to change it" : "Pinch to choose"}</Hint>
                     {(open.forShape ? SHAPE_ITEMS : ITEMS).map((item, i, items) => {
                         const a = (i / items.length) * Math.PI * 2 - Math.PI / 2;
@@ -221,7 +235,7 @@ export function HandMenu() {
                                 aria-disabled={off}
                                 $hover={hover === i && !off}
                                 $off={off}
-                                style={{ left: `calc(50% + ${Math.cos(a) * RADIUS}px)`, top: `calc(50% + ${Math.sin(a) * RADIUS}px)` }}
+                                style={{ left: `calc(50% + ${Math.cos(a) * radius}px)`, top: `calc(50% + ${Math.sin(a) * radius}px)` }}
                             >
                                 <item.Icon size={22} />
                                 {item.label}

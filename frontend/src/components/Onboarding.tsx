@@ -120,9 +120,9 @@ export function Onboarding() {
     return (
         <Dialog label="Welcome to ShapeShift" onClose={close}>
             <Stage>
-                <Shot src={src(current.image, theme)} alt="" />
+                <Shot src={src(current.image, theme)} alt={`Screenshot: ${current.title}`} />
             </Stage>
-            <Body>
+            <Body aria-live="polite">
                 <Title>{current.title}</Title>
                 <Text>{current.text(touchOnly(), compact)}</Text>
             </Body>
