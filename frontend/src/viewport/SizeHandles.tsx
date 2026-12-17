@@ -7,10 +7,12 @@ import { boundsIn, objectMatrix } from "../scene/geometry";
 import { transformCommand } from "../scene/autokey";
 import { useScene } from "../scene/store";
 import { useSettings } from "../settings/store";
-import { usePalette, useResolvedTheme } from "../settings/theme";
+import { usePalette } from "../settings/theme";
 import { formatLength } from "../ui/units";
+import { worldBounds } from "../assistant/assistant";
 import { useTools, workplaneMatrix } from "./tools";
 import { addHandles } from "./handHandles";
+import { settleScale } from "./bakeScale";
 
 type Dir = [number, number, number];
 // Size boxes resize; the knob on the floor ring turns the selection about
@@ -30,6 +32,7 @@ const HANDLES: Handle[] = [
     { id: "turn", dir: [1, 0, 1], kind: "turn" },
     { id: "lift", dir: [0, 1, 0], kind: "lift" },
 ];
+const LIFT = HANDLES.find((h) => h.kind === "lift")!;
 
 const WORDS: Record<Handle["kind"], { verb: string; doing: string }> = {
     size: { verb: "Pinch to resize", doing: "Resizing" },
@@ -37,6 +40,11 @@ const WORDS: Record<Handle["kind"], { verb: string; doing: string }> = {
     lift: { verb: "Pinch to lift", doing: "Lifting" },
 };
 const kindOf = (key: string) => HANDLES.find((h) => h.id === key)?.kind ?? "size";
+
+// White with a dark edge, like a design tool's, in both themes, so they read
+// on light shapes and dark ones alike.
+const HANDLE_FILL = "#ffffff";
+const HANDLE_EDGE = "#1a1c20";
 
 type Drag = {
     handle: Handle;
@@ -65,14 +73,22 @@ const ringRadius = (box: THREE.Box3) => {
     return Math.hypot(size.x, size.z) / 2 + clearance(box);
 };
 
+// Where the turn knob and lift arrow go for the current view: the knob out
+// on the side of the ring facing the camera (a quarter turn, 0 to 3), clear
+// of the corner boxes, and the arrow far enough above the top box to tell
+// the two apart on screen however far away the camera is.
+type Look = { facing: number; lift: number };
+const START_LOOK: Look = { facing: 1, lift: 0 };
+
 // Where a handle sits, in the selection's frame: size boxes on the bounds,
 // the lift arrow above the top, the turn knob out on the floor ring.
-function handleSpot(box: THREE.Box3, h: Handle): THREE.Vector3 {
+function handleSpot(box: THREE.Box3, h: Handle, look: Look): THREE.Vector3 {
     const c = box.getCenter(new THREE.Vector3());
-    if (h.kind === "lift") return new THREE.Vector3(c.x, box.max.y + clearance(box), c.z);
+    if (h.kind === "lift") return new THREE.Vector3(c.x, box.max.y + Math.max(clearance(box) * 1.5, look.lift), c.z);
     if (h.kind === "turn") {
-        const r = ringRadius(box) / Math.SQRT2;
-        return new THREE.Vector3(c.x + r, box.min.y, c.z + r);
+        const a = (look.facing * Math.PI) / 2;
+        const r = ringRadius(box);
+        return new THREE.Vector3(c.x + Math.cos(a) * r, box.min.y, c.z + Math.sin(a) * r);
     }
     return handlePoint(box, h.dir);
 }
@@ -83,11 +99,19 @@ const label: React.CSSProperties = {
     border: "1px solid var(--border-strong)",
     borderRadius: 6,
     color: "var(--text)",
-    font: "11px/1.3 -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
+    font: "inherit",
+    fontSize: 11,
+    lineHeight: 1.3,
     whiteSpace: "nowrap",
     fontVariantNumeric: "tabular-nums",
     pointerEvents: "none",
 };
+// Lengths along the bottom edges sit just above the edge, clear of the side
+// box in its middle.
+const ABOVE: React.CSSProperties = { transform: "translateY(-24px)" };
+
+const shape = (h: Handle) =>
+    h.kind === "lift" ? <coneGeometry args={[0.7, 1.8, 20]} /> : h.kind === "turn" ? <sphereGeometry args={[0.8, 20, 14]} /> : <boxGeometry args={[0.9, 0.9, 0.9]} />;
 
 // Boxes on the corners, sides and top of the selection's bounds. Dragging one
 // resizes the selection from the opposite side; Shift keeps its proportions.
@@ -99,12 +123,12 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
     const units = useSettings((s) => s.units);
     const snap = useScene((s) => s.snap);
     const palette = usePalette();
-    // White with a dark edge, like a design tool's, so they read on any shape.
-    const dark = useResolvedTheme() === "dark";
-    const edgeColor = dark ? "#c8ccd4" : "#3a3d44";
-    const fillColor = dark ? "#f4f5f7" : "#ffffff";
     const [hovered, setHovered] = useState<string | null>(null);
     const [dragging, setDragging] = useState<string | null>(null);
+    const [look, setLook] = useState<Look>(START_LOOK);
+    // The same as the two above, for event handlers that run between renders.
+    const hoveredRef = useRef(false);
+    const draggingRef = useRef(false);
     // How far a turn or lift has gone, shown beside its handle.
     const [readout, setReadout] = useState<string | null>(null);
     const group = useRef<THREE.Group>(null);
@@ -131,16 +155,47 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
         const up = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(...o.rotation));
         return up.y > 0.9999 ? frame : new THREE.Matrix4().makeTranslation(...o.position);
     }, [objects, frame]);
+    const upInverse = useMemo(() => upFrame.clone().invert(), [upFrame]);
     const upBox = useMemo(() => (upFrame === frame ? box : boundsIn(objects, upFrame)), [objects, frame, upFrame, box]);
     // Which frame and bounds a handle goes by.
     const placeOf = (h: Handle) => (h.kind === "size" ? { frame, box } : { frame: upFrame, box: upBox });
     const size = box.getSize(new THREE.Vector3());
     const outline = useMemo(() => new THREE.Box3Helper(box), [box]);
+    // The outline's hidden edges, faint, so its front and back don't mix up.
+    const outlineBehind = useMemo(() => new THREE.Box3Helper(box), [box]);
+    // With more than one selected, each keeps a faint outline of its own, so
+    // it's clear what's in the selection.
+    const memberOutlines = useMemo(
+        () =>
+            objects.length > 1
+                ? objects.map((o) => {
+                      const matrix = new THREE.Matrix4().compose(new THREE.Vector3(...o.position), new THREE.Quaternion().setFromEuler(new THREE.Euler(...o.rotation)), new THREE.Vector3(1, 1, 1));
+                      return { id: o.id, matrix, helper: new THREE.Box3Helper(boundsIn([o], matrix)) };
+                  })
+                : [],
+        [objects],
+    );
+    // The outlines are made anew as the selection changes, so the old ones' lines go.
+    useEffect(() => () => outline.geometry.dispose(), [outline]);
+    useEffect(() => () => outlineBehind.geometry.dispose(), [outlineBehind]);
+    useEffect(() => () => memberOutlines.forEach((m) => m.helper.geometry.dispose()), [memberOutlines]);
+    // A lifted selection keeps a faint footprint on the floor, so it reads as
+    // up in the air rather than pushed back.
+    const floorBox = useMemo(() => {
+        if (workplane) return null;
+        const b = new THREE.Box3();
+        for (const o of objects) {
+            const w = worldBounds(o);
+            b.expandByPoint(new THREE.Vector3(...w.min)).expandByPoint(new THREE.Vector3(...w.max));
+        }
+        return b.isEmpty() || b.min.y < 0.01 ? null : b;
+    }, [objects, workplane]);
 
     // Hands grab the handles too (see handHandles): where each is on screen,
     // and the same resize a mouse drag does.
     const latest = useRef<{
         box: THREE.Box3;
+        look: Look;
         placeOf: (h: Handle) => { frame: THREE.Matrix4; box: THREE.Box3 };
         begin: (h: Handle) => {
             move: (x: number, y: number, u: boolean) => void;
@@ -160,7 +215,7 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
                 let best: { key: string; x: number; y: number; gap: number } | null = null;
                 for (const h of HANDLES) {
                     const at = l.placeOf(h);
-                    screen.copy(handleSpot(at.box, h)).applyMatrix4(at.frame).project(camera);
+                    screen.copy(handleSpot(at.box, h, l.look)).applyMatrix4(at.frame).project(camera);
                     if (screen.z > 1) continue;
                     const px = rect.left + ((screen.x + 1) / 2) * rect.width;
                     const py = rect.top + ((1 - screen.y) / 2) * rect.height;
@@ -192,9 +247,17 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
                 child.getWorldPosition(world);
                 child.scale.setScalar(world.distanceTo(camera.position) * 0.009);
             }
+        // The knob follows the side facing the camera, and the arrow keeps
+        // its gap on screen; both hold still mid-drag.
+        if (draggingRef.current || upBox.isEmpty()) return;
+        const middle = upBox.getCenter(world);
+        const at = camera.position.clone().applyMatrix4(upInverse).sub(middle);
+        const facing = Math.abs(at.x) > Math.abs(at.z) ? (at.x > 0 ? 0 : 2) : at.z > 0 ? 1 : 3;
+        const lift = camera.position.distanceTo(middle.applyMatrix4(upFrame)) * 0.05;
+        if (facing !== look.facing || Math.abs(lift - look.lift) > look.lift * 0.15) setLook({ facing, lift });
     });
 
-    latest.current = box.isEmpty() ? null : { box, placeOf, begin };
+    latest.current = box.isEmpty() ? null : { box, look, placeOf, begin };
     if (box.isEmpty()) return null;
 
     // Starts resizing from a handle; the returned drag follows a window point.
@@ -202,7 +265,7 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
         const { frame, box } = placeOf(handle);
         gizmoBusy.current = true;
         if (controls) controls.enabled = false;
-        const start = handleSpot(box, handle).applyMatrix4(frame);
+        const start = handleSpot(box, handle, look).applyMatrix4(frame);
         const up = new THREE.Vector3(0, 1, 0).transformDirection(frame);
         let normal = up.clone();
         // Lifting and the top box move up and down, on a plane facing the camera;
@@ -223,6 +286,9 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
             start: null,
         };
         setDragging(handle.id);
+        draggingRef.current = true;
+        gl.domElement.style.cursor = "grabbing";
+        let changed = false;
         const raycaster = new THREE.Raycaster();
         const pointer = new THREE.Vector2();
         const hit = new THREE.Vector3();
@@ -235,15 +301,19 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
                 if (!raycaster.ray.intersectPlane(drag.plane, hit)) return;
                 const p = hit.clone().applyMatrix4(drag.inverse);
                 drag.start ??= p.clone();
+                changed = true;
                 if (handle.kind === "turn") turn(drag, p);
                 else if (handle.kind === "lift") lift(drag, p);
                 else resize(drag, p, uniform);
             },
             stop: () => {
                 setReadout(null);
+                if (changed && handle.kind === "size") bake(drag);
                 useScene.getState().endCoalesce();
                 if (controls) controls.enabled = true;
                 setDragging(null);
+                draggingRef.current = false;
+                gl.domElement.style.cursor = hoveredRef.current ? "grab" : "";
                 setTimeout(() => {
                     gizmoBusy.current = false;
                 });
@@ -315,6 +385,13 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
         apply(drag, new THREE.Matrix4().makeTranslation(0, by, 0), "lift");
     }
 
+    // A resized shape takes its new size into its own width, height or
+    // radius, so the inspector shows the size it really is. It's part of the
+    // same undo step as the drag.
+    function bake(drag: Drag) {
+        if (drag.members.length === 1) settleScale(drag.members[0].id, "resize");
+    }
+
     // A change in the selection's frame, made to every member.
     function apply(drag: Drag, local: THREE.Matrix4, coalesce: string) {
         const change = drag.frame.clone().multiply(local).multiply(drag.inverse);
@@ -349,7 +426,13 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
         : [];
     const active = dragging ?? hovered;
     const activeHandle = HANDLES.find((h) => h.id === active);
+    const fc = floorBox?.getCenter(new THREE.Vector3());
 
+    // Handles hide behind shapes like anything else, so it's clear which one
+    // is in front, and a click near the front face picks a front handle. A
+    // faint ghost still shows where the hidden ones are; all three layers are
+    // see-through-capable so the ghost draws first and the handle covers it
+    // wherever the handle shows.
     const handleMesh = (h: Handle) => {
         const lit = hovered === h.id || dragging === h.id;
         return (
@@ -357,26 +440,32 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
                 key={h.id}
                 userData={{ handle: true }}
                 name={`size-${h.id}`}
-                position={handleSpot(placeOf(h).box, h)}
+                position={handleSpot(placeOf(h).box, h, look)}
                 renderOrder={5}
                 onPointerDown={(e) => onDown(h, e)}
                 onPointerOver={(e) => {
                     e.stopPropagation();
+                    hoveredRef.current = true;
                     setHovered(h.id);
-                    gl.domElement.style.cursor = "pointer";
+                    if (!draggingRef.current) gl.domElement.style.cursor = "grab";
                 }}
                 onPointerOut={() => {
+                    hoveredRef.current = false;
                     setHovered(null);
-                    gl.domElement.style.cursor = "";
+                    if (!draggingRef.current) gl.domElement.style.cursor = "";
                 }}
                 onClick={(e) => e.stopPropagation()}
             >
-                {h.kind === "lift" ? <coneGeometry args={[0.7, 1.8, 20]} /> : h.kind === "turn" ? <sphereGeometry args={[0.8, 20, 14]} /> : <boxGeometry args={[0.9, 0.9, 0.9]} />}
-                <meshBasicMaterial color={lit || h.kind !== "size" ? palette.accent : fillColor} depthTest={false} />
+                {shape(h)}
+                <meshBasicMaterial color={lit || h.kind !== "size" ? palette.accent : HANDLE_FILL} transparent />
                 {/* The edge: the same shape a little bigger, drawn inside out. */}
                 <mesh scale={1.3} renderOrder={4} raycast={() => null}>
-                    {h.kind === "lift" ? <coneGeometry args={[0.7, 1.8, 20]} /> : h.kind === "turn" ? <sphereGeometry args={[0.8, 20, 14]} /> : <boxGeometry args={[0.9, 0.9, 0.9]} />}
-                    <meshBasicMaterial color={lit || h.kind !== "size" ? fillColor : edgeColor} side={THREE.BackSide} depthTest={false} />
+                    {shape(h)}
+                    <meshBasicMaterial color={lit || h.kind !== "size" ? HANDLE_FILL : HANDLE_EDGE} side={THREE.BackSide} transparent />
+                </mesh>
+                <mesh scale={1.3} renderOrder={3} raycast={() => null}>
+                    {shape(h)}
+                    <meshBasicMaterial color={palette.accent} transparent opacity={0.3} depthTest={false} depthWrite={false} />
                 </mesh>
             </mesh>
         );
@@ -384,29 +473,75 @@ export function SizeHandles({ objects, gizmoBusy }: { objects: SceneObject[]; gi
 
     return (
         <>
+            {floorBox && fc && (
+                <group userData={{ helper: true }}>
+                    <Line
+                        points={[
+                            [floorBox.min.x, 0.003, floorBox.min.z],
+                            [floorBox.max.x, 0.003, floorBox.min.z],
+                            [floorBox.max.x, 0.003, floorBox.max.z],
+                            [floorBox.min.x, 0.003, floorBox.max.z],
+                            [floorBox.min.x, 0.003, floorBox.min.z],
+                        ]}
+                        color={palette.accent}
+                        lineWidth={1}
+                        transparent
+                        opacity={dragging === "lift" ? 0.6 : 0.3}
+                        raycast={() => null}
+                    />
+                    {dragging === "lift" && (
+                        <Line
+                            points={[
+                                [fc.x, floorBox.min.y, fc.z],
+                                [fc.x, 0, fc.z],
+                            ]}
+                            color={palette.accent}
+                            lineWidth={1}
+                            dashed
+                            dashSize={0.06}
+                            gapSize={0.05}
+                            transparent
+                            opacity={0.7}
+                            raycast={() => null}
+                        />
+                    )}
+                </group>
+            )}
+            {memberOutlines.map((m) => (
+                <group key={m.id} matrix={m.matrix} matrixAutoUpdate={false}>
+                    <primitive object={m.helper} raycast={() => null}>
+                        <lineBasicMaterial attach="material" color={palette.accent} transparent opacity={0.45} />
+                    </primitive>
+                </group>
+            ))}
             <group matrix={upFrame} matrixAutoUpdate={false}>
                 <group ref={upGroup}>{HANDLES.filter((h) => h.kind !== "size").map(handleMesh)}</group>
+                {/* A short stem from the top up to the lift arrow, so it reads as part of the shape. */}
+                <Line points={[[uc.x, upBox.max.y, uc.z], handleSpot(upBox, LIFT, look)]} color={palette.accent} lineWidth={1.5} transparent opacity={0.5} raycast={() => null} />
                 {turning && <Line points={ring} color={palette.accent} lineWidth={1.5} transparent opacity={0.6} depthTest={false} raycast={() => null} />}
                 {readout && activeHandle && activeHandle.kind !== "size" && (
-                    <Html position={handleSpot(upBox, activeHandle)} center zIndexRange={[14, 0]} pointerEvents="none" style={{ transform: "translateY(-26px)" }}>
+                    <Html position={handleSpot(upBox, activeHandle, look)} center zIndexRange={[14, 0]} pointerEvents="none" style={{ transform: "translateY(-26px)" }}>
                         <div style={label}>{readout}</div>
                     </Html>
                 )}
             </group>
             <group matrix={frame} matrixAutoUpdate={false}>
                 <primitive object={outline} raycast={() => null}>
-                    <lineBasicMaterial attach="material" color={palette.accent} transparent opacity={0.35} depthTest={false} />
+                    <lineBasicMaterial attach="material" color={palette.accent} transparent opacity={0.6} />
+                </primitive>
+                <primitive object={outlineBehind} raycast={() => null}>
+                    <lineBasicMaterial attach="material" color={palette.accent} transparent opacity={0.15} depthTest={false} depthWrite={false} />
                 </primitive>
                 <group ref={group}>{HANDLES.filter((h) => h.kind === "size").map(handleMesh)}</group>
                 {showSizes && (
                     <>
                         {showAxis(0) && (
-                            <Html position={[c.x, box.min.y, box.max.z]} center zIndexRange={[14, 0]} pointerEvents="none">
+                            <Html position={[c.x, box.min.y, box.max.z]} center zIndexRange={[14, 0]} pointerEvents="none" style={ABOVE}>
                                 <div style={label}>{formatLength(size.x, units)}</div>
                             </Html>
                         )}
                         {showAxis(2) && (
-                            <Html position={[box.max.x, box.min.y, c.z]} center zIndexRange={[14, 0]} pointerEvents="none">
+                            <Html position={[box.max.x, box.min.y, c.z]} center zIndexRange={[14, 0]} pointerEvents="none" style={ABOVE}>
                                 <div style={label}>{formatLength(size.z, units)}</div>
                             </Html>
                         )}
