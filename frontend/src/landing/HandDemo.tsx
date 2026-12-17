@@ -1,9 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { spin } from "../ui/keyframes";
+import { touchOnly } from "../ui/touch";
 import styled from "styled-components";
-import { ArrowRight, ArrowsIn, ArrowsOut, Camera, CameraSlash, CircleNotch, HandGrabbing, ShieldCheck } from "@phosphor-icons/react";
+import { ArrowRight, ArrowsIn, ArrowsOut, Camera, CameraSlash, CircleNotch, ShieldCheck } from "@phosphor-icons/react";
 import { live, useHands, warmUpHands } from "../hands/tracker";
 import type { DemoStatus } from "./HandDemoScene";
+import { useReducedMotion } from "./motion";
 
 const HandDemoScene = lazy(() => import("./HandDemoScene"));
 
@@ -63,26 +65,27 @@ const Copy = styled.div`
         align-items: center;
         gap: 6px;
         margin-top: 14px;
-        color: var(--text-faint);
+        color: var(--text-muted);
+        font-size: 13px;
     }
 `;
 
+// Plain rows split by a line, so they read as a list rather than as boxes to type in.
 const Guide = styled.ul`
     margin: 0 0 24px;
     padding: 0;
     list-style: none;
-    display: grid;
-    gap: 6px;
 
     li {
         display: flex;
         justify-content: space-between;
         gap: 12px;
-        padding: 9px 14px;
-        border-radius: 12px;
-        border: 1px solid var(--border);
-        background: var(--surface);
+        padding: 10px 0;
+        border-bottom: 1px solid var(--border);
         font-weight: 600;
+    }
+    li:first-child {
+        border-top: 1px solid var(--border);
     }
     li span {
         color: var(--text-muted);
@@ -131,22 +134,6 @@ const Box = styled.div`
         border-radius: 0;
         border: 0;
         background: var(--bg);
-    }
-`;
-
-const Off = styled.div`
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    align-content: center;
-    gap: 10px;
-    color: var(--text-muted);
-    text-align: center;
-    padding: 20px;
-
-    svg {
-        color: var(--accent);
     }
 `;
 
@@ -257,6 +244,25 @@ function useSkeleton(canvas: RefObject<HTMLCanvasElement | null>, on: boolean) {
     }, [canvas, on]);
 }
 
+// Whether the element is on screen or close to it. The demo's shapes only
+// load once it's near, and stop drawing once it's scrolled away.
+function useNear(el: RefObject<HTMLElement | null>) {
+    const [near, setNear] = useState(false);
+    const [seen, setSeen] = useState(false);
+    useEffect(() => {
+        const node = el.current;
+        const show = (on: boolean) => {
+            setNear(on);
+            if (on) setSeen(true);
+        };
+        if (!node || typeof IntersectionObserver === "undefined") return void show(true);
+        const watch = new IntersectionObserver(([entry]) => show(entry.isIntersecting), { rootMargin: "300px 0px" });
+        watch.observe(node);
+        return () => watch.disconnect();
+    }, [el]);
+    return { near, seen };
+}
+
 // Try hand control on the landing page itself: a small ShapeShift with a few
 // shapes, which can go full screen.
 export function HandDemo() {
@@ -272,6 +278,9 @@ export function HandDemo() {
     const video = useRef<HTMLVideoElement>(null);
     const bones = useRef<HTMLCanvasElement>(null);
     const running = status === "running";
+    const still = useReducedMotion();
+    const touch = useMemo(touchOnly, []);
+    const { near, seen } = useNear(box);
     useSkeleton(bones, running);
 
     // Turned off again on the way out, since only this section uses it here.
@@ -318,8 +327,11 @@ export function HandDemo() {
     return (
         <Section aria-label="Try hand tracking">
             <Copy>
-                <h2>Your webcam is the controller</h2>
-                <p>Turn on your camera and play with a few shapes, right here. It's the same tracking the editor uses.</p>
+                <h2>Your camera is the controller</h2>
+                <p>
+                    Turn on your camera and play with these shapes, right here. It's the same tracking the editor uses.
+                    {touch && " It works best with your phone propped up, or on a laptop."}
+                </p>
                 <Guide>
                     {GESTURES.map(([gesture, result]) => (
                         <li key={gesture}>
@@ -344,11 +356,15 @@ export function HandDemo() {
                 </small>
             </Copy>
             <Box ref={box} data-full={full || undefined}>
+                {/* The shapes are there from the start, turning slowly, so
+                    there's something to see before the camera is on. */}
+                {(seen || running) && (
+                    <Suspense fallback={null}>
+                        <HandDemoScene status={shapeStatus} still={still} paused={!near && !running} />
+                    </Suspense>
+                )}
                 {running ? (
                     <>
-                        <Suspense fallback={null}>
-                            <HandDemoScene status={shapeStatus} />
-                        </Suspense>
                         <Bar>
                             <button onClick={toggleFull} title={full ? "Leave full screen (Esc)" : "Full screen"}>
                                 {full ? <ArrowsIn size={16} weight="bold" /> : <ArrowsOut size={16} weight="bold" />}
@@ -369,10 +385,9 @@ export function HandDemo() {
                         </Status>
                     </>
                 ) : (
-                    <Off>
-                        <HandGrabbing size={44} weight="duotone" />
-                        {asked && status === "error" ? error : "Five shapes are waiting for your hands."}
-                    </Off>
+                    <Status role={asked && status === "error" ? "alert" : undefined}>
+                        {asked && status === "error" ? error : "Turn on the camera to grab these shapes"}
+                    </Status>
                 )}
             </Box>
         </Section>
