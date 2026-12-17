@@ -379,7 +379,8 @@ test('adds a ready-made object as one group', async ({ page }) => {
   await page.getByTitle('All shapes').click()
   await page.getByRole('tab', { name: 'Objects' }).click()
   await page.getByTitle('Add a chair').click()
-  await expect(page.getByText(/group “Chair”/)).toBeVisible()
+  // The whole chair is picked, as its group.
+  await expect(page.getByLabel('Group name')).toHaveValue('Chair')
   await expect.poll(countNamed(page, 'Seat')).toBe(1)
   await page.getByTitle('Undo').click()
   await expect.poll(countNamed(page, 'Seat')).toBe(0)
