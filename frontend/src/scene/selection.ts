@@ -5,6 +5,7 @@ import { hullPoints } from "./geometry";
 import { useScene } from "./store";
 import { useTools, workplaneQuaternion } from "../viewport/tools";
 import { cameraControls, showIfOffscreen } from "../viewport/frame";
+import { canPick } from "./visibility";
 
 // Editor actions on the whole selection, shared by shortcuts and the inspector.
 
@@ -62,9 +63,10 @@ export function ungroupSelection() {
     if (groups.size) s.run([...groups].map((g): Command => ({ type: "ungroup", target: g })));
 }
 
+// Hidden and locked things are left out, like a press in the view would.
 export function selectAll() {
     const s = useScene.getState();
-    s.selectMany(s.doc.objects.map((o) => o.id));
+    s.selectMany(s.doc.objects.filter(canPick).map((o) => o.id));
 }
 
 // The selection as command targets: a group that's wholly selected is named
@@ -164,4 +166,25 @@ function placeShape(primitive: Primitive) {
         position: spot.toArray() as Vec3,
         rotation: [euler.x, euler.y, euler.z],
     });
+}
+
+// Hides or shows things, by id or group name. Hidden things leave the
+// selection, since there would be nothing to see of them.
+export function setHidden(targets: string[], hidden: boolean) {
+    if (!targets.length) return;
+    const s = useScene.getState();
+    s.run({ type: "hide", targets, hidden }, { select: false });
+    if (!hidden) return;
+    const after = useScene.getState();
+    const gone = new Set(after.doc.objects.filter((o) => o.hidden).map((o) => o.id));
+    if (after.selectedIds.some((id) => gone.has(id))) after.selectMany(after.selectedIds.filter((id) => !gone.has(id)));
+}
+
+export function setLocked(targets: string[], locked: boolean) {
+    if (targets.length) useScene.getState().run({ type: "lock", targets, locked }, { select: false });
+}
+
+export function showAll() {
+    const ids = useScene.getState().doc.objects.flatMap((o) => (o.hidden ? [o.id] : []));
+    setHidden(ids, false);
 }

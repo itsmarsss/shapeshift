@@ -15,6 +15,7 @@ import { MAX_FACTOR, MIN_FACTOR, stretched } from "./stretch";
 import { clearControls, hoverControl, hoveredControl, interfaceAt, isSlider, magnetAt, pressControl, pullToShape, scrollerFor, slideTo, stillOn } from "./pointer";
 import { windowToView } from "../viewport/frame";
 import { handHandles, handleNear, type HandleSet } from "../viewport/handHandles";
+import { canPick, pickableIds } from "../scene/visibility";
 
 type Drag =
     | { kind: "object"; id: string; plane: THREE.Plane; offset: THREE.Vector3; reach: number }
@@ -69,7 +70,8 @@ export function HandControls() {
 
     function pick(x: number, y: number) {
         aim(x, y);
-        const ids = new Set(useScene.getState().doc.objects.map((o) => o.id));
+        // Hidden and locked objects can't be grabbed; a hand passes through them.
+        const ids = pickableIds(useScene.getState().doc.objects);
         return raycaster.current.intersectObjects(scene.children, false).find((i) => ids.has(i.object.name));
     }
 
@@ -88,6 +90,7 @@ export function HandControls() {
         let bestGap = Infinity;
         let bestAt: [number, number] | null = null;
         for (const o of useScene.getState().doc.objects) {
+            if (!canPick(o)) continue;
             const mesh = scene.getObjectByName(o.id) as THREE.Mesh | undefined;
             if (!mesh?.geometry) continue;
             if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
@@ -217,7 +220,8 @@ export function HandControls() {
         const state = useScene.getState();
         // Likewise the shape it was pointing at.
         const id = useHandHover.getState().hoveredId ?? shapeAt(x, y, null);
-        const target = id ? scene.getObjectByName(id) : undefined;
+        const object = id ? state.doc.objects.find((o) => o.id === id) : undefined;
+        const target = object && canPick(object) ? scene.getObjectByName(object.id) : undefined;
         if (!target || state.mode === "render") return;
         // Picking a held shape back up keeps whatever else is selected with it.
         if (!state.selectedIds.includes(target.name)) state.select(target.name);

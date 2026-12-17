@@ -16,7 +16,9 @@ type Props = {
     // Set when someone else in a shared room has this selected.
     peerColor?: string;
     showSelection: boolean;
-    onSelect: (id: string, event: ThreeEvent<MouseEvent>) => void;
+    // Left out for something that can't be pressed (a locked object), so
+    // clicks pass through it.
+    onSelect?: (id: string, event: ThreeEvent<MouseEvent>) => void;
     // Pressing starts a drag; see useObjectDrag.
     onPress?: (id: string, event: ThreeEvent<PointerEvent>) => void;
     onDoubleClick?: (id: string, event: ThreeEvent<MouseEvent>) => void;
@@ -78,7 +80,7 @@ export const SceneMesh = memo(function SceneMesh({ object, selected, hovered, pe
             scale={object.scale}
             castShadow={look === "solid"}
             receiveShadow={look === "solid"}
-            onClick={(e: ThreeEvent<MouseEvent>) => onSelect(object.id, e)}
+            onClick={onSelect && ((e: ThreeEvent<MouseEvent>) => onSelect(object.id, e))}
             onDoubleClick={onDoubleClick && ((e: ThreeEvent<MouseEvent>) => onDoubleClick(object.id, e))}
             onPointerDown={onPress && ((e: ThreeEvent<PointerEvent>) => onPress(object.id, e))}
             onPointerOver={onHover && ((e: ThreeEvent<PointerEvent>) => (e.stopPropagation(), onHover(true, object.id)))}

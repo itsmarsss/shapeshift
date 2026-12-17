@@ -6,6 +6,7 @@ import { animationClip } from "./clip";
 import { DEFAULT_MATERIAL } from "./commands";
 import { SceneDoc, type SceneObject } from "@shapeshift/shared/scene/schema";
 import { track } from "../telemetry";
+import { withoutHidden } from "./visibility";
 
 export function download(data: BlobPart, filename: string, type: string) {
     const url = URL.createObjectURL(new Blob([data], { type }));
@@ -54,7 +55,9 @@ export function parseSceneFile(text: string): SceneDoc | null {
     }
 }
 
-export function toThreeScene(doc: SceneDoc): THREE.Scene {
+// Hidden objects are left out, here and in every export.
+export function toThreeScene(full: SceneDoc): THREE.Scene {
+    const doc = withoutHidden(full);
     const scene = new THREE.Scene();
     for (const { object: o, geometry } of solidMeshes(doc.objects)) {
         const mesh = new THREE.Mesh(
@@ -96,13 +99,17 @@ export function toThreeScene(doc: SceneDoc): THREE.Scene {
     return scene;
 }
 
-export async function exportGLB(doc: SceneDoc) {
+export async function glbBuffer(full: SceneDoc): Promise<ArrayBuffer> {
+    const doc = withoutHidden(full);
     if (holeGroups(doc.objects).size) await loadCsg();
-    track("export", "glb");
     const { GLTFExporter } = await import("three/examples/jsm/exporters/GLTFExporter.js");
     const clip = animationClip(doc);
-    const result = await new GLTFExporter().parseAsync(toThreeScene(doc), { binary: true, ...(clip ? { animations: [clip] } : {}) });
-    download(result as ArrayBuffer, await exportName("glb"), "model/gltf-binary");
+    return (await new GLTFExporter().parseAsync(toThreeScene(doc), { binary: true, ...(clip ? { animations: [clip] } : {}) })) as ArrayBuffer;
+}
+
+export async function exportGLB(doc: SceneDoc) {
+    track("export", "glb");
+    download(await glbBuffer(doc), await exportName("glb"), "model/gltf-binary");
 }
 
 export async function importModel(file: File): Promise<SceneObject[]> {
@@ -140,9 +147,9 @@ export type PrintOptions = {
 };
 
 // Objects to print with their real-world size in scene units (metres). Holes
-// aren't printed.
+// and hidden objects aren't printed.
 export function printableBounds(doc: SceneDoc, ids: string[] = []) {
-    const objects = (ids.length ? doc.objects.filter((o) => ids.includes(o.id)) : doc.objects).filter((o) => !o.hole);
+    const objects = (ids.length ? doc.objects.filter((o) => ids.includes(o.id)) : doc.objects).filter((o) => !o.hole && !o.hidden);
     return { objects, box: boundsIn(objects) };
 }
 
@@ -156,7 +163,8 @@ export function startingPrintSize(longest: number | null, printScale?: number): 
 
 // Builds a binary STL scaled to the requested size. Slicers expect Z up and
 // millimetres, and the model resting on the bed, so it's turned and moved to fit.
-export async function stlBuffer(doc: SceneDoc, { size, ids }: PrintOptions): Promise<DataView> {
+export async function stlBuffer(full: SceneDoc, { size, ids }: PrintOptions): Promise<DataView> {
+    const doc = withoutHidden(full);
     const { STLExporter } = await import("three/examples/jsm/exporters/STLExporter.js");
     // Holes have to be cut out before the shape is written.
     if (holeGroups(doc.objects).size) await loadCsg();

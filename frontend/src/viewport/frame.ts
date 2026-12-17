@@ -2,6 +2,7 @@ import { create } from "zustand";
 import * as THREE from "three";
 import type { CameraControls } from "@react-three/drei";
 import { worldBounds } from "../assistant/assistant";
+import { shownObjects } from "../scene/visibility";
 import { useScene } from "../scene/store";
 import type { SceneObject, Vec3 } from "@shapeshift/shared/scene/schema";
 
@@ -84,9 +85,11 @@ function objectsBox(objects: SceneObject[], skipPlanes = true) {
 function bounds(onlySelection: boolean) {
     const { doc, selectedIds } = useScene.getState();
     const picked = onlySelection ? selectedIds : [];
-    const objects = picked.length ? doc.objects.filter((o) => picked.includes(o.id)) : doc.objects;
+    // Hidden objects aren't drawn, so the camera leaves them out.
+    const shown = shownObjects(doc.objects);
+    const objects = picked.length ? shown.filter((o) => picked.includes(o.id)) : shown;
     const lights = picked.length ? doc.lights.filter((l) => picked.includes(l.id)) : [];
-    const box = objects.length ? objectsBox(objects, !picked.length) : objectsBox(doc.objects);
+    const box = objects.length ? objectsBox(objects, !picked.length) : objectsBox(shown);
     for (const l of lights) box.expandByPoint(new THREE.Vector3(...l.position));
     if (box.isEmpty()) return null;
     // A single point (one light) still needs some room around it.
@@ -109,7 +112,7 @@ export function showIfOffscreen(ids: string[]) {
         const { doc } = useScene.getState();
         const box = new THREE.Box3();
         for (const o of doc.objects)
-            if (ids.includes(o.id) && o.geometry.type !== "plane") {
+            if (ids.includes(o.id) && !o.hidden && o.geometry.type !== "plane") {
                 const b = worldBounds(o);
                 box.expandByPoint(new THREE.Vector3(...b.min)).expandByPoint(new THREE.Vector3(...b.max));
             }
@@ -148,7 +151,7 @@ export function lightSpot(): { position: Vec3; aim: Vec3 } | null {
     const camera = controls.camera;
     camera.updateMatrixWorld();
     const { doc } = useScene.getState();
-    const box = objectsBox(doc.objects);
+    const box = objectsBox(shownObjects(doc.objects));
     const target = controls.getTarget(new THREE.Vector3());
     const center = box.isEmpty() ? new THREE.Vector3(target.x, 0, target.z) : box.getCenter(new THREE.Vector3());
     const top = box.isEmpty() ? 0 : box.max.y;
