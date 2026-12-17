@@ -28,12 +28,17 @@ export function markOnboarded() {
     }
 }
 
+// The tabs of Settings, so other places can open it at the right one.
+export type SettingsSection = "appearance" | "viewport" | "editing" | "assistant" | "hands" | "gestures" | "shortcuts" | "data";
+
 type UIState = {
     showInspector: boolean;
     // The inspector was opened for scene settings while nothing was selected.
     sceneOpen: boolean;
     showChat: boolean;
     showSettings: boolean;
+    // The tab Settings should open at next; it takes this and clears it.
+    settingsSection: SettingsSection | null;
     showTemplates: boolean;
     showFeedback: boolean;
     showHistory: boolean;
@@ -41,6 +46,7 @@ type UIState = {
     setShowInspector: (v: boolean) => void;
     setShowChat: (v: boolean) => void;
     setShowSettings: (v: boolean) => void;
+    openSettings: (section?: SettingsSection) => void;
     setShowTemplates: (v: boolean) => void;
     setShowFeedback: (v: boolean) => void;
     setShowHistory: (v: boolean) => void;
@@ -64,6 +70,7 @@ export const useUI = create<UIState>()((set) => ({
     sceneOpen: false,
     showChat: !isCompact() && typeof window !== "undefined" && window.innerWidth >= 1400,
     showSettings: false,
+    settingsSection: null,
     showOnboarding: false,
     showTemplates: false,
     showFeedback: false,
@@ -72,6 +79,7 @@ export const useUI = create<UIState>()((set) => ({
     setShowChat: (showChat) => set(showChat && oneAtATime() ? { showChat, showInspector: false, showHistory: false } : { showChat }),
     setShowHistory: (showHistory) => set(showHistory && oneAtATime() ? { showHistory, showInspector: false, showChat: false } : { showHistory }),
     setShowSettings: (showSettings) => set({ showSettings }),
+    openSettings: (section) => set({ showSettings: true, settingsSection: section ?? null }),
     setShowTemplates: (showTemplates) => set({ showTemplates }),
     setShowFeedback: (showFeedback) => set({ showFeedback }),
     setShowOnboarding: (showOnboarding) => {

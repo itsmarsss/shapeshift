@@ -194,7 +194,7 @@ export function HandStartup() {
                                         Try again
                                     </Button>
                                     {pickCamera && (
-                                        <Button $variant="primary" onClick={() => useUI.getState().setShowSettings(true)}>
+                                        <Button $variant="primary" onClick={() => useUI.getState().openSettings("hands")}>
                                             Open settings
                                         </Button>
                                     )}

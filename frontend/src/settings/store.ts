@@ -43,12 +43,22 @@ export type Settings = {
     assistantModel: string;
 };
 
+// Phones and tablets start one step down from Sharp: their GPUs struggle at
+// full pixel density. Only the default; a saved choice always wins.
+const touchFirst = () => {
+    try {
+        return typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+    } catch {
+        return false;
+    }
+};
+
 export const DEFAULT_SETTINGS: Settings = {
     theme: "system",
     showGrid: true,
     showAxes: true,
     fov: 45,
-    quality: "sharp",
+    quality: touchFirst() ? "balanced" : "sharp",
     shadows: true,
     orbitSpeed: 1,
     zoomSpeed: 1,

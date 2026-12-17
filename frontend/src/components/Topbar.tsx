@@ -40,7 +40,7 @@ import { toggleInspector, useInspectorVisible } from "../ui/inspector";
 import { useHands, warmUpHands } from "../hands/tracker";
 import { useSettings } from "../settings/store";
 import { Button, dropFocusAfterPress, IconButton, Input, Menu } from "./ui";
-import { Dialog } from "../account/Dialog";
+import { Dialog, Question } from "../account/Dialog";
 import { toast } from "../ui/toast";
 import { frameScene } from "../viewport/frame";
 import { CollabBar } from "../collab/CollabBar";
@@ -197,19 +197,6 @@ function SceneName({ id, title }: { id: string; title: string }) {
         </button>
     );
 }
-
-// The "Start a new scene?" question.
-const Ask = styled.div`
-    p {
-        margin: 0 0 16px;
-        color: var(--text-muted);
-    }
-    div {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-    }
-`;
 
 const Group = styled.div<{ $end?: boolean }>`
     display: flex;
@@ -622,7 +609,7 @@ export function Topbar() {
             <AnimatePresence>
                 {confirmingNew && (
                     <Dialog key="new" title="Start a new scene?" width={360} onClose={() => setConfirmingNew(false)}>
-                        <Ask>
+                        <Question>
                             <p>This clears everything in the scene. You can bring it back with Undo.</p>
                             <div>
                                 <Button $variant="outline" onClick={() => setConfirmingNew(false)}>
@@ -639,7 +626,7 @@ export function Topbar() {
                                     Start new scene
                                 </Button>
                             </div>
-                        </Ask>
+                        </Question>
                     </Dialog>
                 )}
             </AnimatePresence>
