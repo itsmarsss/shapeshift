@@ -229,15 +229,16 @@ const action = css`
 // Render `as="button"` for a button.
 export const Action = styled.a<{ $primary?: boolean }>`
     ${action}
-    background: ${(p) => (p.$primary ? "var(--accent)" : "var(--surface)")};
-    border: 1px solid ${(p) => (p.$primary ? "var(--accent)" : "var(--border-strong)")};
+    background: ${(p) => (p.$primary ? "var(--accent-fill)" : "var(--surface)")};
+    border: 1px solid ${(p) => (p.$primary ? "var(--accent-fill)" : "var(--border-strong)")};
     color: ${(p) => (p.$primary ? "var(--accent-text)" : "var(--text)")};
     font: inherit;
     font-weight: 600;
     cursor: pointer;
 
     &:hover:not(:disabled) {
-        background: ${(p) => (p.$primary ? "var(--accent-hover)" : "var(--surface-hover)")};
+        background: ${(p) => (p.$primary ? "var(--accent-fill)" : "var(--surface-hover)")};
+        opacity: ${(p) => (p.$primary ? 0.9 : 1)};
     }
     &:disabled {
         opacity: 0.6;

@@ -34,17 +34,23 @@ function Capture() {
     return null;
 }
 
-// Points the camera at everything in the scene once it loads.
+// Points the camera at everything in the scene once it loads, like the
+// editor's snapshots (viewport/snapshot.ts framedCamera): flat ground is left
+// out when something stands on it, and a small scene keeps room around it
+// instead of filling the screen.
 function Frame({ doc }: { doc: SceneDoc }) {
     const controls = useThree((s) => s.controls) as unknown as CameraControls | null;
     useEffect(() => {
         if (!controls || !doc.objects.length) return;
+        const solid = doc.objects.filter((o) => o.geometry.type !== "plane");
         const box = new THREE.Box3();
-        for (const o of doc.objects) {
+        for (const o of solid.length ? solid : doc.objects) {
             const b = worldBounds(o);
             box.expandByPoint(new THREE.Vector3(...b.min)).expandByPoint(new THREE.Vector3(...b.max));
         }
-        void controls.fitToBox(box, false, { paddingTop: 0.4, paddingBottom: 0.4, paddingLeft: 0.4, paddingRight: 0.4 });
+        const sphere = box.getBoundingSphere(new THREE.Sphere());
+        sphere.radius = Math.max(sphere.radius, 1.5) * 1.4;
+        void controls.fitToSphere(sphere, false);
     }, [controls, doc]);
     return null;
 }

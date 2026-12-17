@@ -135,7 +135,7 @@ const Side = styled.nav`
         min-width: 20px;
         padding: 0 6px;
         border-radius: 999px;
-        background: var(--accent);
+        background: var(--accent-fill);
         color: var(--accent-text);
         font-size: 11px;
         text-align: center;

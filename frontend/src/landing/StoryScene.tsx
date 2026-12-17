@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
@@ -226,17 +226,31 @@ function Story({ progress, approach: coming, still }: { progress: MutableRefObje
 }
 
 export default function StoryScene({ progress, approach, still }: { progress: MutableRefObject<number>; approach: MutableRefObject<number>; still: boolean }) {
+    // Stop drawing while the story is scrolled out of view, to save battery.
+    const wrap = useRef<HTMLDivElement>(null);
+    const [visible, setVisible] = useState(true);
+    useEffect(() => {
+        const el = wrap.current;
+        if (!el) return;
+        const watch = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+        watch.observe(el);
+        return () => watch.disconnect();
+    }, []);
+
     return (
-        <Canvas
-            shadows
-            dpr={[1, 2]}
-            camera={{ position: [8, 5, 10], fov: 32 }}
-            gl={{ alpha: true, antialias: true }}
-            // The print scan cuts each piece at its height.
-            onCreated={({ gl }) => void (gl.localClippingEnabled = true)}
-        >
-            <Studio />
-            <Story progress={progress} approach={approach} still={still} />
-        </Canvas>
+        <div ref={wrap} style={{ width: "100%", height: "100%" }}>
+            <Canvas
+                frameloop={visible ? "always" : "never"}
+                shadows
+                dpr={[1, 2]}
+                camera={{ position: [8, 5, 10], fov: 32 }}
+                gl={{ alpha: true, antialias: true }}
+                // The print scan cuts each piece at its height.
+                onCreated={({ gl }) => void (gl.localClippingEnabled = true)}
+            >
+                <Studio />
+                <Story progress={progress} approach={approach} still={still} />
+            </Canvas>
+        </div>
     );
 }

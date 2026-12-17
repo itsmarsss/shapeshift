@@ -28,17 +28,30 @@ export function renderThumbnail(doc: SceneDoc, width = 320, height = 240): strin
     sun.position.set(4, 8, 6);
     scene.add(sun);
 
-    // Frame the subject, not the ground it stands on.
+    // Frame the subject, not the ground it stands on. A ground plane much
+    // bigger than the subject (a lawn under a house) is left out of the
+    // picture, so the subject stays readable; a smaller one is framed with it.
     const flat = new Set(doc.objects.filter((o) => o.geometry.type === "plane").map((o) => o.name));
-    const subject = doc.objects.length > flat.size ? (o: THREE.Object3D) => !flat.has(o.name) : () => true;
-    const box = new THREE.Box3();
+    const meshes: THREE.Mesh[] = [];
     scene.traverse((o) => {
-        if ((o as THREE.Mesh).isMesh && subject(o)) box.expandByObject(o);
+        if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
     });
-    const sphere = box.isEmpty() ? new THREE.Sphere(new THREE.Vector3(), 2) : box.getBoundingSphere(new THREE.Sphere());
+    const grounds = doc.objects.length > flat.size ? meshes.filter((m) => flat.has(m.name)) : [];
+    const box = new THREE.Box3();
+    for (const m of meshes) if (!grounds.includes(m)) box.expandByObject(m);
+    const subject = box.isEmpty() ? new THREE.Sphere(new THREE.Vector3(), 2) : box.getBoundingSphere(new THREE.Sphere());
+    for (const m of grounds) {
+        const ground = new THREE.Box3().setFromObject(m);
+        if (ground.getBoundingSphere(new THREE.Sphere()).radius > subject.radius * 2) m.visible = false;
+        else box.union(ground);
+    }
+    const sphere = box.isEmpty() ? subject : box.getBoundingSphere(new THREE.Sphere());
+    // The same margin around every scene, whatever its size.
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.05, 500);
-    const distance = sphere.radius / Math.sin(THREE.MathUtils.degToRad(40) / 2);
-    camera.position.copy(sphere.center).add(new THREE.Vector3(0.6, 0.45, 1).normalize().multiplyScalar(distance * 0.85));
+    const fov = THREE.MathUtils.degToRad(camera.fov);
+    const fit = Math.min(fov, 2 * Math.atan(Math.tan(fov / 2) * camera.aspect));
+    const distance = (sphere.radius / Math.sin(fit / 2)) * 1.15;
+    camera.position.copy(sphere.center).add(new THREE.Vector3(0.6, 0.45, 1).normalize().multiplyScalar(distance));
     camera.lookAt(sphere.center);
 
     renderer.render(scene, camera);

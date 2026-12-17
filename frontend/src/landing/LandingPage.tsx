@@ -101,9 +101,6 @@ const Window = styled.div`
     border-radius: 16px;
     border: 1px solid var(--border);
     background: var(--surface);
-    box-shadow:
-        0 1px 2px rgba(0, 0, 0, 0.04),
-        0 32px 64px -32px rgba(0, 0, 0, 0.25);
     overflow: hidden;
     ${entering}
     --i: 2;
