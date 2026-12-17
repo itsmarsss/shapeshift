@@ -41,6 +41,7 @@ test('asks for a shape before making a clip of an empty scene', async ({ page })
   const item = page.getByRole('menuitem', { name: 'Make a spinning clip' })
   await expect(item).toHaveAttribute('aria-disabled', 'true')
   await expect(item).toContainText('Add a shape first')
-  await item.click()
+  // It's disabled on purpose; pressing it anyway opens nothing.
+  await item.click({ force: true })
   await expect(page.getByRole('dialog', { name: 'Make a spinning clip' })).toHaveCount(0)
 })
