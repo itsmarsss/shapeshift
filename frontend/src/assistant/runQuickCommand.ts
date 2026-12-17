@@ -55,7 +55,7 @@ export function runQuickCommand(command: QuickCommand): QuickResult {
             return done("Redone");
         case "delete":
             if (!selected) return skipped("Pick something to delete first");
-            removeSelection();
+            if (!removeSelection()) return skipped("It's locked. Unlock it in the list first");
             return done("Deleted");
         case "duplicate":
             if (!selected) return skipped("Pick something to duplicate first");
@@ -79,7 +79,7 @@ export function runQuickCommand(command: QuickCommand): QuickResult {
             return done(command.axis === "y" ? "Flipped upside down" : "Mirrored");
         case "drop":
             if (!selected) return skipped("Pick something to drop first");
-            dropSelection();
+            if (!dropSelection()) return skipped("It's locked. Unlock it in the list first");
             return done("Dropped to the ground");
         case "resize":
             if (!selected) return skipped("Pick something to resize first");

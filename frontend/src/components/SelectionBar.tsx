@@ -4,6 +4,7 @@ import * as m from "motion/react-m";
 import { Check, Copy, Eye, Polygon, SlidersHorizontal, Trash } from "@phosphor-icons/react";
 import { startEditPoints, stopEditPoints } from "../scene/editPoints";
 import { stopLook } from "../scene/look";
+import { removeSelection } from "../scene/selection";
 import { useRecording } from "../scene/record";
 import { touchOnly } from "../ui/touch";
 import { useScene } from "../scene/store";
@@ -123,7 +124,7 @@ export function SelectionBar() {
                         <Copy size={16} />
                     </IconButton>
                     <span className="sep" />
-                    <IconButton className="delete" title="Delete" onClick={() => run({ type: "remove", target: selected.id })}>
+                    <IconButton className="delete" title="Delete" onClick={removeSelection}>
                         <Trash size={16} />
                     </IconButton>
                     <span className="sep" />
