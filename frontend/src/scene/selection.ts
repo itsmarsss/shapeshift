@@ -6,6 +6,7 @@ import { useScene } from "./store";
 import { useTools, workplaneQuaternion } from "../viewport/tools";
 import { cameraControls, showIfOffscreen } from "../viewport/frame";
 import { canPick } from "./visibility";
+import { toast } from "../ui/toast";
 
 // Editor actions on the whole selection, shared by shortcuts and the inspector.
 
@@ -14,10 +15,27 @@ const selectedObjects = () => {
     return s.doc.objects.filter((o) => s.selectedIds.includes(o.id));
 };
 
+// What to say when something locked was left alone.
+export function lockedNote(count: number) {
+    return count > 1 ? "Some are locked. Unlock them in the list to change them." : "It's locked. Unlock it in the list to change it.";
+}
+
+// Says so when anything selected is locked, and tells the caller to stop.
+// Locked things can still be picked from the list, so keys mustn't change them.
+export function stopIfLocked(): boolean {
+    const locked = selectedObjects().filter((o) => o.locked).length;
+    if (locked) toast(lockedNote(locked));
+    return locked > 0;
+}
+
+// Deletes what's selected, leaving out (and saying so about) anything locked.
 export function removeSelection() {
     const s = useScene.getState();
     if (!s.selectedIds.length) return;
-    s.run(s.selectedIds.map((id): Command => ({ type: "remove", target: id })));
+    const locked = new Set(selectedObjects().flatMap((o) => (o.locked ? [o.id] : [])));
+    const ids = s.selectedIds.filter((id) => !locked.has(id));
+    if (ids.length) s.run(ids.map((id): Command => ({ type: "remove", target: id })));
+    if (locked.size) toast(lockedNote(locked.size));
 }
 
 // Copies the selection. A group that's wholly selected is copied as one new
@@ -101,7 +119,8 @@ export function dropSelection() {
 // as Drop does with no workplane, but each piece moves as one even when its
 // parts aren't grouped. Holes that cut a piece (holes in a group whose solid
 // parts all move) go with it, so the cut stays in place. One undo step for all.
-export function dropToFloor(pieces: string[][]) {
+// Returns whether anything moved.
+export function dropToFloor(pieces: string[][]): boolean {
     const s = useScene.getState();
     const commands = pieces.flatMap((ids): Command[] => {
         const objects = s.doc.objects.filter((o) => ids.includes(o.id));
@@ -114,6 +133,7 @@ export function dropToFloor(pieces: string[][]) {
         return [...objects, ...holes].map((o) => ({ type: "transform", target: o.id, position: [0, -low, 0], relative: true }));
     });
     if (commands.length) s.run(commands, { select: false });
+    return commands.length > 0;
 }
 
 export function alignSelection(axis: Axis, to: "min" | "center" | "max") {

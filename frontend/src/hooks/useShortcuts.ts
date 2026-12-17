@@ -3,7 +3,7 @@ import { startEditPoints, stopEditPoints } from "../scene/editPoints";
 import { startLook, stopLook, toggleLook } from "../scene/look";
 import { useScene } from "../scene/store";
 import { PRIMITIVES } from "@shapeshift/shared/scene/schema";
-import { addShape, dropSelection, duplicateSelection, groupSelection, removeSelection, selectAll, ungroupSelection } from "../scene/selection";
+import { addShape, dropSelection, duplicateSelection, groupSelection, removeSelection, selectAll, stopIfLocked, ungroupSelection } from "../scene/selection";
 import { useTools } from "../viewport/tools";
 import { useUI } from "../ui/store";
 import { frameSelection, useCameraAngles } from "../viewport/frame";
@@ -53,8 +53,13 @@ export function useShortcuts() {
 
             // Arrow keys nudge the selection along the floor, one snap step
             // (or a tenth of a metre), ten times that with Shift. With Alt, up
-            // and down raise and lower it instead.
+            // and down raise and lower it instead. Nothing moves while
+            // anything selected is locked.
             if (e.key.startsWith("Arrow") && !mod && s.selectedIds.length && s.mode === "object") {
+                if (stopIfLocked()) {
+                    e.preventDefault();
+                    return;
+                }
                 const step = (s.snap.enabled ? s.snap.translate : 0.1) * (e.shiftKey ? 10 : 1);
                 const arrow = e.key as Arrow;
                 let offset: [number, number, number];
@@ -94,7 +99,7 @@ export function useShortcuts() {
             } else if (!mod && /^[1-6]$/.test(key) && s.mode !== "render") {
                 addShape(PRIMITIVES[Number(key) - 1]);
             } else if (!mod && key === "d" && s.selectedIds.length && s.mode === "object") {
-                dropSelection();
+                if (!stopIfLocked()) dropSelection();
             } else if (key === "escape") {
                 if (useTools.getState().tool !== "select") useTools.getState().setTool("select");
                 else if (s.mode === "render") stopLook();

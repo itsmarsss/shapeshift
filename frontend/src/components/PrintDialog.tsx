@@ -8,6 +8,7 @@ import { printCheck, type PrintProblem } from "../scene/printCheck";
 import { dropToFloor } from "../scene/selection";
 import { frameSelection } from "../viewport/frame";
 import { COMPACT } from "../ui/compact";
+import { toast } from "../ui/toast";
 import { Button, FieldLabel, IconButton, Input, Segment, Segmented } from "./ui";
 
 const Section = styled.div`
@@ -178,6 +179,11 @@ const PRESETS = [
 
 const mm = (n: number) => `${Math.round(n)}`;
 
+// Lowers the pieces onto the floor, with an Undo in case that wasn't wanted.
+function dropDown(pieces: string[][]) {
+    if (dropToFloor(pieces)) toast("Dropped to the floor.", { label: "Undo", run: () => useScene.getState().undo() });
+}
+
 export function PrintDialog({ onClose }: { onClose: () => void }) {
     const doc = useScene((s) => s.doc);
     // What was selected when it opened. "Show me" changes the selection, and
@@ -339,7 +345,7 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
                                         Show me
                                     </Button>
                                     {p.drop && (
-                                        <Button $variant="outline" $size="sm" onClick={() => dropToFloor(p.drop!)}>
+                                        <Button $variant="outline" $size="sm" onClick={() => dropDown(p.drop!)}>
                                             Drop to floor
                                         </Button>
                                     )}

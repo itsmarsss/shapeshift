@@ -148,6 +148,15 @@ const Note = styled.div`
     @media ${COMPACT} {
         bottom: calc(var(--gap) + 56px + var(--bottom-offset, 0px) + env(safe-area-inset-bottom, 0px));
     }
+
+    // With a dialog open the note goes over it (dialogs sit at 1000), so an
+    // Undo after the dialog's own action shows, and moves to the top, clear
+    // of the dialog's buttons along its bottom. Otherwise it stays under menus.
+    body:has([role="dialog"][aria-modal="true"]) & {
+        z-index: 1050;
+        top: calc(var(--gap) + env(safe-area-inset-top, 0px));
+        bottom: auto;
+    }
 `;
 
 // The editor's notes (see ui/toast): what just happened, with Undo or the like.
