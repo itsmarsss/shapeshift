@@ -192,7 +192,7 @@ const Ghost = styled.div`
     pointer-events: none;
     padding: 6px 10px;
     border-radius: 8px;
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--accent-text);
     font-size: 12px;
     font-weight: 600;

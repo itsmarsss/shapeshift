@@ -1,19 +1,28 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type React from "react";
 
-// Closes a menu or popover on a press outside it, or on Escape.
+// Closes a menu or popover on a press outside it, or on Escape. Escape is
+// caught on the way in, so it closes only this and not also the editor's
+// selection, and it puts focus back on what opened it.
 export function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
     const latest = useRef(close);
     latest.current = close;
     useEffect(() => {
         if (!open) return;
+        const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         const away = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && latest.current();
-        const key = (e: KeyboardEvent) => e.key === "Escape" && latest.current();
+        const key = (e: KeyboardEvent) => {
+            if (e.key !== "Escape") return;
+            e.stopPropagation();
+            const focus = document.activeElement;
+            latest.current();
+            if (opener?.isConnected && (!focus || focus === document.body || ref.current?.contains(focus))) opener.focus();
+        };
         window.addEventListener("pointerdown", away);
-        window.addEventListener("keydown", key);
+        window.addEventListener("keydown", key, true);
         return () => {
             window.removeEventListener("pointerdown", away);
-            window.removeEventListener("keydown", key);
+            window.removeEventListener("keydown", key, true);
         };
     }, [ref, open]);
 }

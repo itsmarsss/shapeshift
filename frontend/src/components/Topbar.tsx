@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { spin } from "../ui/keyframes";
 import { useDismiss } from "../ui/hooks";
 import { AnimatePresence } from "motion/react";
@@ -22,6 +22,7 @@ import {
     FolderOpen,
     GearSix,
     Hand,
+    House,
     Printer,
     Shapes,
     SquaresFour,
@@ -38,7 +39,10 @@ import { useUI } from "../ui/store";
 import { toggleInspector, useInspectorVisible } from "../ui/inspector";
 import { useHands, warmUpHands } from "../hands/tracker";
 import { useSettings } from "../settings/store";
-import { Button, IconButton, Menu } from "./ui";
+import { Button, dropFocusAfterPress, IconButton, Menu } from "./ui";
+import { Dialog } from "../account/Dialog";
+import { toast } from "../ui/toast";
+import { frameScene } from "../viewport/frame";
 import { CollabBar } from "../collab/CollabBar";
 import { useAccount } from "../account/store";
 import { AccountButton } from "../account/AccountButton";
@@ -65,10 +69,73 @@ const Bar = styled.div`
 
     @media ${COMPACT} {
         grid-template-columns: auto 1fr auto;
-        padding: 0 4px;
+        // Kept off the very edge of the screen, where a thumb misses.
+        padding: 0 8px;
         gap: 4px;
         padding-top: env(safe-area-inset-top, 0px);
         height: calc(var(--topbar) + env(safe-area-inset-top, 0px));
+    }
+
+    // Fingers need bigger targets than a mouse. The icons stay the same size.
+    @media (pointer: coarse) {
+        ${IconButton} {
+            width: 44px;
+            height: 44px;
+        }
+    }
+`;
+
+// On phones the empty middle of the bar says which scene this is and that
+// it's saved.
+// It always takes the middle grid cell, so the buttons stay on the right;
+// only what's inside is hidden on bigger screens.
+const Title = styled.div`
+    min-width: 0;
+    text-align: center;
+    line-height: 1.2;
+
+    b,
+    small {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    b {
+        font-weight: 600;
+    }
+    small {
+        color: var(--text-muted);
+        font-size: 11px;
+    }
+
+    > * {
+        display: none;
+    }
+    @media ${COMPACT} {
+        b,
+        small {
+            display: block;
+        }
+    }
+    // Too narrow to say anything useful between the buttons.
+    @media (max-width: 400px) {
+        b,
+        small {
+            display: none;
+        }
+    }
+`;
+
+// The "Start a new scene?" question.
+const Ask = styled.div`
+    p {
+        margin: 0 0 16px;
+        color: var(--text-muted);
+    }
+    div {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
     }
 `;
 
@@ -110,8 +177,8 @@ const HandsButton = styled(Button).attrs({ $variant: "outline" })`
 
     &[aria-pressed="true"],
     &[aria-pressed="true"]:hover:not(:disabled) {
-        background: var(--accent);
-        border-color: var(--accent);
+        background: var(--accent-fill);
+        border-color: var(--accent-fill);
         color: var(--accent-text);
     }
     @media ${MEDIUM} {
@@ -155,7 +222,10 @@ const FileMenu = styled(Menu)`
     }
 `;
 
+// A row of a menu, or "-" for a thin line between groups. Rows that switch
+// something on and off give `active`.
 type MenuItem = { label: string; icon: React.ReactNode; onClick: () => void; active?: boolean };
+type MenuEntry = MenuItem | "-";
 
 const MenuButton = styled.button`
     display: inline-flex;
@@ -176,40 +246,70 @@ const MenuButton = styled.button`
 `;
 
 // Opens a list of actions. With a label it's a named menu like File; without
-// one it's the ⋯ button that holds everything on phones.
-function MoreMenu({ items, label }: { items: MenuItem[]; label?: string }) {
+// one it's the ⋯ button that holds everything on phones. Opening it puts
+// focus on the first row; the arrow keys, Home and End move between rows,
+// and Escape or Tab closes it.
+function MoreMenu({ items, label }: { items: MenuEntry[]; label?: string }) {
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
+    const menu = useRef<HTMLDivElement>(null);
+    const trigger = useRef<HTMLButtonElement>(null);
     useDismiss(ref, open, () => setOpen(false));
+    useEffect(() => {
+        if (open) menu.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    }, [open]);
+
+    const onKeyDown = (e: React.KeyboardEvent) => {
+        const rows = [...(menu.current?.querySelectorAll<HTMLElement>(":scope > button") ?? [])];
+        const at = rows.indexOf(document.activeElement as HTMLElement);
+        const go = (i: number) => {
+            e.preventDefault();
+            rows[(i + rows.length) % rows.length]?.focus();
+        };
+        if (e.key === "ArrowDown") go(at + 1);
+        else if (e.key === "ArrowUp") go(at - 1);
+        else if (e.key === "Home") go(0);
+        else if (e.key === "End") go(rows.length - 1);
+        else if (e.key === "Tab") setOpen(false);
+    };
+
     return (
         <div ref={ref} style={{ position: "relative" }}>
             {label ? (
-                <MenuButton type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+                <MenuButton ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
                     {label}
                     <CaretDown size={12} weight="bold" />
                 </MenuButton>
             ) : (
-                <IconButton title="More" $active={open} onClick={() => setOpen((v) => !v)}>
+                <IconButton ref={trigger} title="More" aria-haspopup="menu" aria-expanded={open} $active={open} onClick={() => setOpen((v) => !v)}>
                     <DotsThree size={20} weight="bold" />
                 </IconButton>
             )}
             <AnimatePresence>
                 {open && (
-                    <FileMenu {...drop} style={{ transformOrigin: "top left" }} role="menu">
-                        {items.map((item) => (
-                            <button
-                                key={item.label}
-                                role="menuitem"
-                                aria-pressed={item.active}
-                                onClick={() => {
-                                    setOpen(false);
-                                    item.onClick();
-                                }}
-                            >
-                                {item.icon}
-                                {item.label}
-                            </button>
-                        ))}
+                    <FileMenu ref={menu} {...drop} style={{ transformOrigin: "top left" }} role="menu" aria-label={label ?? "More"} onKeyDown={onKeyDown}>
+                        {items.map((item, i) =>
+                            item === "-" ? (
+                                <hr key={i} role="separator" />
+                            ) : (
+                                <button
+                                    key={item.label}
+                                    type="button"
+                                    role={item.active === undefined ? "menuitem" : "menuitemcheckbox"}
+                                    aria-checked={item.active}
+                                    tabIndex={-1}
+                                    onClick={(e) => {
+                                        setOpen(false);
+                                        // Chosen with the keyboard: focus goes back to the menu's button.
+                                        if (e.detail === 0) trigger.current?.focus();
+                                        item.onClick();
+                                    }}
+                                >
+                                    {item.icon}
+                                    {item.label}
+                                </button>
+                            ),
+                        )}
                     </FileMenu>
                 )}
             </AnimatePresence>
@@ -233,7 +333,6 @@ export function Topbar() {
     const timelineOpen = useTimeline((s) => s.open);
     const setTimelineOpen = useTimeline((s) => s.setOpen);
     const run = useScene((s) => s.run);
-    const load = useScene((s) => s.load);
     const undo = useScene((s) => s.undo);
     const redo = useScene((s) => s.redo);
     const canUndo = useScene((s) => s.past.length > 0);
@@ -248,8 +347,12 @@ export function Topbar() {
     const handStatus = useHands((s) => s.status);
     const setHands = useHands((s) => s.setEnabled);
     const [printing, setPrinting] = useState(false);
+    const [confirmingNew, setConfirmingNew] = useState(false);
     const signedIn = useAccount((s) => s.user !== null);
     const plan = useAccount((s) => s.user?.plan);
+    const cloudId = useAccount((s) => s.cloudId);
+    const cloudTitle = useAccount((s) => s.cloudTitle);
+    const saveState = useAccount((s) => s.save);
     const openRef = useRef<HTMLInputElement>(null);
     const importRef = useRef<HTMLInputElement>(null);
 
@@ -258,11 +361,12 @@ export function Topbar() {
         e.target.value = "";
         if (!file) return;
         const doc = parseSceneFile(await file.text());
-        if (doc) {
-            // An opened file is its own scene, not the one saved in the cloud.
-            useAccount.getState().unlink();
-            load(doc);
-        } else alert("That file isn't a ShapeShift scene.");
+        if (!doc) return toast("That file isn't a ShapeShift scene. Pick a .json file you downloaded from here.");
+        // An opened file is its own scene, not the one saved in the cloud.
+        useAccount.getState().unlink();
+        // Undo brings back what was here before, as with a template.
+        useScene.getState().replaceDoc(doc);
+        frameScene();
     }
 
     async function onImport(e: React.ChangeEvent<HTMLInputElement>) {
@@ -273,42 +377,64 @@ export function Topbar() {
             const objects = await importModel(file);
             if (objects.length) run({ type: "insert", objects });
         } catch {
-            alert("Couldn't read that model. Use a .glb or .gltf file.");
+            toast("Couldn't read that model. Use a .glb or .gltf file.");
         }
     }
 
+    function startNew() {
+        run({ type: "clear" });
+        toast("Started a new scene.", { label: "Undo", run: () => useScene.getState().undo() });
+    }
+
     const compact = useCompact();
-    const fileItems: MenuItem[] = [
+    const fileItems: MenuEntry[] = [
         {
             label: "New scene",
             icon: <FilePlus size={18} />,
             onClick: () => {
-                const empty = useScene.getState().doc.objects.length === 0;
-                if (empty || !useSettings.getState().confirmNew || confirm("Start a new scene? You can undo this.")) run({ type: "clear" });
+                if (useScene.getState().doc.objects.length === 0) return;
+                if (useSettings.getState().confirmNew) setConfirmingNew(true);
+                else startNew();
             },
         },
         { label: "Start from a template", icon: <Shapes size={18} />, onClick: () => setShowTemplates(true) },
-        { label: "Open scene", icon: <FolderOpen size={18} />, onClick: () => openRef.current?.click() },
-        { label: "Save scene", icon: <FloppyDisk size={18} />, onClick: () => saveSceneFile(useScene.getState().doc) },
+        { label: "Open scene file", icon: <FolderOpen size={18} />, onClick: () => openRef.current?.click() },
+        "-",
+        { label: "Download scene file", icon: <FloppyDisk size={18} />, onClick: () => saveSceneFile(useScene.getState().doc) },
         { label: "Import model", icon: <TrayArrowDown size={18} />, onClick: () => importRef.current?.click() },
+        "-",
         { label: "Save image", icon: <Camera size={18} />, onClick: saveImage },
-        { label: "Export as GLB", icon: <Export size={18} />, onClick: () => exportGLB(useScene.getState().doc) },
+        { label: "Download for other 3D apps (.glb)", icon: <Export size={18} />, onClick: () => exportGLB(useScene.getState().doc) },
         { label: "Export for 3D printing", icon: <Printer size={18} />, onClick: () => setPrinting(true) },
+        "-",
         { label: "Explore shared scenes", icon: <Compass size={18} />, onClick: () => location.assign("/explore") },
         { label: "Send feedback", icon: <ChatTeardropText size={18} />, onClick: () => useUI.getState().setShowFeedback(true) },
     ];
-    const menuItems: MenuItem[] = [
+    // Hand control is on while it runs or starts. After an error it's off,
+    // and pressing it tries again.
+    const handsOn = handStatus === "running" || handStatus === "starting";
+    const handsLabel = handsOn ? "Turn off hand control" : handStatus === "error" ? "Try hand control again" : "Turn on hand control";
+
+    // On phones everything is in here, in groups. Hand control comes first:
+    // it's what ShapeShift is about.
+    const menuItems: MenuEntry[] = [
+        { label: handStatus === "error" ? "Try hand control again" : "Hand control", icon: <Hand size={18} />, onClick: () => setHands(!handsOn), active: handsOn },
+        "-",
         ...(signedIn
             ? [
                   { label: "All scenes", icon: <SquaresFour size={18} />, onClick: () => location.assign("/") },
                   { label: "My scenes", icon: <FolderOpen size={18} />, onClick: () => useAccount.getState().setShowScenes(true) },
               ]
-            : [{ label: "Sign in", icon: <UserCircle size={18} />, onClick: () => useAccount.getState().setShowSignIn(true) }]),
+            : [
+                  { label: "Home", icon: <House size={18} />, onClick: () => location.assign("/") },
+                  { label: "Sign in", icon: <UserCircle size={18} />, onClick: () => useAccount.getState().setShowSignIn(true) },
+              ]),
+        "-",
         ...fileItems,
-        { label: "Redo", icon: <ArrowUUpRight size={18} />, onClick: redo },
+        "-",
         { label: "History", icon: <ClockCounterClockwise size={18} />, onClick: () => setShowHistory(!showHistory), active: showHistory },
         { label: "Animation timeline", icon: <FilmStrip size={18} />, onClick: () => setTimelineOpen(!timelineOpen), active: timelineOpen },
-        { label: handStatus === "off" ? "Hand control" : "Turn off hand control", icon: <Hand size={18} />, onClick: () => setHands(handStatus === "off"), active: handStatus !== "off" },
+        "-",
         { label: "Settings", icon: <GearSix size={18} />, onClick: () => setShowSettings(true) },
         ...(signedIn
             ? [
@@ -321,7 +447,7 @@ export function Topbar() {
     return (
         <Bar>
             <Group>
-                <Brand href={signedIn ? "/" : undefined} title={signedIn ? "All your scenes" : undefined}>
+                <Brand href="/" title={signedIn ? "All your scenes" : "Home"}>
                     ShapeShift
                 </Brand>
                 {compact && <MoreMenu items={menuItems} />}
@@ -336,46 +462,52 @@ export function Topbar() {
                 )}
                 <input ref={importRef} type="file" accept=".glb,.gltf" hidden onChange={onImport} />
             </Group>
-            {/* The middle stays clear: there are no modes to switch between.
-                Preview is the eye by the view cube. */}
-            <span />
+            {/* The middle stays clear on bigger screens: there are no modes to
+                switch between. Preview is the eye by the view cube. */}
+            <Title>
+                {cloudId && <b>{cloudTitle || "Untitled scene"}</b>}
+                <small>{cloudId ? (saveState === "saving" ? "Saving…" : saveState === "error" ? "Not saved" : "Saved") : "Saved on this device"}</small>
+            </Title>
             <Group $end>
                 {/* On phones the account lives in the ⋯ menu. */}
                 <Wide>
                     <AccountButton />
                 </Wide>
                 <CollabBar />
-                <IconButton title="Undo" disabled={!canUndo} onClick={undo}>
+                {/* Pressed with a mouse or finger, these let go of focus, so
+                    Space and Enter afterwards go to the editor. */}
+                <IconButton title="Undo" disabled={!canUndo} onClick={undo} onPointerUp={dropFocusAfterPress}>
                     <ArrowUUpLeft size={18} />
                 </IconButton>
+                <IconButton title="Redo" disabled={!canRedo} onClick={redo} onPointerUp={dropFocusAfterPress}>
+                    <ArrowUUpRight size={18} />
+                </IconButton>
                 <Wide>
-                    <IconButton title="Redo" disabled={!canRedo} onClick={redo}>
-                        <ArrowUUpRight size={18} />
-                    </IconButton>
-                    <IconButton title="History" $active={showHistory} onClick={() => setShowHistory(!showHistory)}>
+                    <IconButton title="History" $active={showHistory} onClick={() => setShowHistory(!showHistory)} onPointerUp={dropFocusAfterPress}>
                         <ClockCounterClockwise size={18} />
                     </IconButton>
                     <Sep />
-                    <IconButton title="Animation timeline" $active={timelineOpen} onClick={() => setTimelineOpen(!timelineOpen)}>
+                    <IconButton title="Animation timeline" $active={timelineOpen} onClick={() => setTimelineOpen(!timelineOpen)} onPointerUp={dropFocusAfterPress}>
                         <FilmStrip size={18} />
                     </IconButton>
                     <HandsButton
                         type="button"
-                        title={handStatus === "off" ? "Turn on hand control" : "Turn off hand control"}
-                        aria-pressed={handStatus !== "off"}
-                        onClick={() => setHands(handStatus === "off")}
+                        title={handsLabel}
+                        aria-pressed={handsOn}
+                        onClick={() => setHands(!handsOn)}
+                        onPointerUp={dropFocusAfterPress}
                         // About to be pressed, most likely: start loading the tracker.
                         onPointerEnter={() => void warmUpHands()}
                         onFocus={() => void warmUpHands()}
                     >
-                        {handStatus === "starting" ? <CircleNotch className="spin" size={16} /> : <Hand size={16} weight={handStatus === "off" ? "regular" : "fill"} />}
+                        {handStatus === "starting" ? <CircleNotch className="spin" size={16} /> : <Hand size={16} weight={handsOn ? "fill" : "regular"} />}
                         <span>Hands</span>
                     </HandsButton>
                 </Wide>
-                <IconButton title="Inspector" $active={showInspector} onClick={toggleInspector}>
+                <IconButton title="Inspector" $active={showInspector} onClick={toggleInspector} onPointerUp={dropFocusAfterPress}>
                     <SlidersHorizontal size={18} />
                 </IconButton>
-                <IconButton title="Assistant" $active={showChat} onClick={() => setShowChat(!showChat)}>
+                <IconButton title="Assistant" $active={showChat} onClick={() => setShowChat(!showChat)} onPointerUp={dropFocusAfterPress}>
                     <ChatCircle size={18} />
                 </IconButton>
                 <Wide>
@@ -384,6 +516,30 @@ export function Topbar() {
                     </IconButton>
                 </Wide>
             </Group>
+            <AnimatePresence>
+                {confirmingNew && (
+                    <Dialog key="new" title="Start a new scene?" width={360} onClose={() => setConfirmingNew(false)}>
+                        <Ask>
+                            <p>This clears everything in the scene. You can bring it back with Undo.</p>
+                            <div>
+                                <Button $variant="outline" onClick={() => setConfirmingNew(false)}>
+                                    Cancel
+                                </Button>
+                                <Button
+                                    $variant="primary"
+                                    data-autofocus
+                                    onClick={() => {
+                                        setConfirmingNew(false);
+                                        run({ type: "clear" });
+                                    }}
+                                >
+                                    Start new scene
+                                </Button>
+                            </div>
+                        </Ask>
+                    </Dialog>
+                )}
+            </AnimatePresence>
         </Bar>
     );
 }

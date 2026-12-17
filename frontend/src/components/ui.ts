@@ -6,6 +6,7 @@ const tokens = (t: ThemeName) => `
         --accent: ${PALETTE[t].accent};
         --accent-hover: ${PALETTE[t].accentHover};
         --accent-text: ${PALETTE[t].accentText};
+        --accent-fill: ${PALETTE[t].accentFill};
         --accent-soft: color-mix(in srgb, ${PALETTE[t].accent} 16%, transparent);
         --danger: ${PALETTE[t].danger};
         --success: ${PALETTE[t].success};
@@ -13,6 +14,24 @@ const tokens = (t: ThemeName) => `
         --axis-x: ${PALETTE[t].axisX};
         --axis-y: ${PALETTE[t].axisY};
         --axis-z: ${PALETTE[t].axisZ};
+`;
+
+// --text-faint is the quietest text people still need to read, so it keeps
+// a 4.5:1 contrast. --text-disabled is for disabled controls and decoration.
+const light = `
+        --bg: #f4f4f5;
+        --surface: #ffffff;
+        --surface-raised: #f0f0f2;
+        --surface-hover: #e8e8eb;
+        --border: rgba(0, 0, 0, 0.08);
+        --border-strong: rgba(0, 0, 0, 0.16);
+        --text: #18181b;
+        --text-muted: #6b6d75;
+        --text-faint: #6f7178;
+        --text-disabled: #a5a7ae;
+        --cursor: rgba(24, 24, 27, 0.8);
+        ${tokens("light")}
+        color-scheme: light;
 `;
 
 export const GlobalStyle = createGlobalStyle`
@@ -25,7 +44,8 @@ export const GlobalStyle = createGlobalStyle`
         --border-strong: rgba(255, 255, 255, 0.14);
         --text: #ececee;
         --text-muted: #8e9099;
-        --text-faint: #5d5f66;
+        --text-faint: #868890;
+        --text-disabled: #5d5f66;
         ${tokens("dark")}
         --radius: 8px;
         --radius-lg: 12px;
@@ -34,19 +54,14 @@ export const GlobalStyle = createGlobalStyle`
         --cursor: rgba(236, 236, 238, 0.85);
         color-scheme: dark;
     }
+    // Before the app has picked a theme, follow the system's.
+    @media (prefers-color-scheme: light) {
+        :root:not([data-theme]) {
+            ${light}
+        }
+    }
     :root[data-theme="light"] {
-        --bg: #f4f4f5;
-        --surface: #ffffff;
-        --surface-raised: #f0f0f2;
-        --surface-hover: #e8e8eb;
-        --border: rgba(0, 0, 0, 0.08);
-        --border-strong: rgba(0, 0, 0, 0.16);
-        --text: #18181b;
-        --text-muted: #6b6d75;
-        --text-faint: #a5a7ae;
-        --cursor: rgba(24, 24, 27, 0.8);
-        ${tokens("light")}
-        color-scheme: light;
+        ${light}
     }
     html, body, #root {
         height: 100%;
@@ -63,7 +78,8 @@ export const GlobalStyle = createGlobalStyle`
     button, input, select, textarea { font: inherit; color: inherit; }
     button { cursor: pointer; }
     button:disabled { cursor: default; }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    // A gap between the ring and the control, so it shows on accent-filled buttons too.
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     // The control a hand is pointing at, and a flash when a pinch presses it.
     [data-hand-hover] {
         outline: 2px solid var(--accent) !important;
@@ -136,11 +152,20 @@ const control = css`
     white-space: nowrap;
     transition: background 0.12s ease, color 0.12s ease, transform 0.12s ease;
 
-    &:hover:not(:disabled) {
-        background: var(--surface-hover);
+    // Only where there's a real hover: on touch screens a tapped button
+    // would otherwise stay lit as if it were switched on.
+    @media (hover: hover) {
+        &:hover:not(:disabled) {
+            background: var(--surface-hover);
+        }
+    }
+    @media (hover: none) {
+        &:active:not(:disabled) {
+            background: var(--surface-hover);
+        }
     }
     &:disabled {
-        color: var(--text-faint);
+        color: var(--text-disabled);
     }
     // A small press, so clicks feel answered.
     @media (prefers-reduced-motion: no-preference) {
@@ -178,10 +203,10 @@ export const Button = styled.button<{ $variant?: "default" | "primary" | "danger
     ${(p) =>
         p.$variant === "primary" &&
         css`
-            background: var(--accent);
+            background: var(--accent-fill);
             color: var(--accent-text);
             &:hover:not(:disabled) {
-                background: var(--accent);
+                background: var(--accent-fill);
                 opacity: 0.9;
             }
             &:disabled {
@@ -204,7 +229,7 @@ export const TextButton = styled.button<{ $size?: "sm" }>`
     padding: 0;
     border: 0;
     background: none;
-    color: ${(p) => (p.$size === "sm" ? "var(--text-faint)" : "var(--text-muted)")};
+    color: var(--text-muted);
     font: inherit;
     font-size: ${(p) => (p.$size === "sm" ? "12px" : "inherit")};
     font-weight: ${(p) => (p.$size === "sm" ? 400 : 600)};
@@ -213,7 +238,7 @@ export const TextButton = styled.button<{ $size?: "sm" }>`
     transition: color 0.12s ease;
 
     &:hover {
-        color: ${(p) => (p.$size === "sm" ? "var(--text-muted)" : "var(--text)")};
+        color: var(--text);
     }
 `;
 
@@ -225,10 +250,20 @@ export const IconButton = styled.button<{ $active?: boolean; $size?: number }>`
     color: ${(p) => (p.$active ? "var(--text)" : "var(--text-muted)")};
     background: ${(p) => (p.$active ? "var(--surface-raised)" : "transparent")};
 
-    &:hover:not(:disabled) {
-        color: var(--text);
+    @media (hover: hover) {
+        &:hover:not(:disabled) {
+            color: var(--text);
+        }
     }
 `;
+
+// For one-press toolbar buttons: a press by mouse, pen or finger lets go of
+// focus afterwards, so Space (peek at the preview) and Enter reach the editor
+// instead of pressing the button again, and no stray focus ring shows up on
+// the next shortcut. Keyboard presses keep focus. Spread as `onPointerUp`.
+export function dropFocusAfterPress(e: { pointerType: string; currentTarget: HTMLElement }) {
+    if (e.pointerType) e.currentTarget.blur();
+}
 
 export const Segmented = styled.div`
     display: inline-flex;
@@ -239,13 +274,18 @@ export const Segmented = styled.div`
     border-radius: var(--radius);
 `;
 
-export const Segment = styled.button<{ $active: boolean }>`
+// Says which one is on to screen readers too, unless it's given a role
+// (radio, tab) that has its own way of saying so.
+export const Segment = styled.button.attrs<{ $active: boolean; role?: string }>((p) => ({ "aria-pressed": p.role ? undefined : p.$active }))`
     ${control}
     height: 24px;
     padding: 0 12px;
     border-radius: 6px;
     color: ${(p) => (p.$active ? "var(--text)" : "var(--text-muted)")};
-    background: ${(p) => (p.$active ? "var(--surface-raised)" : "transparent")};
+    background: ${(p) => (p.$active ? "var(--surface)" : "transparent")};
+    // A 1px edge, so the picked one stands out in light mode too.
+    box-shadow: ${(p) => (p.$active ? "0 0 0 1px var(--border-strong)" : "none")};
+    ${(p) => p.$active && "font-weight: 500;"}
 `;
 
 export const field = css`
@@ -270,8 +310,17 @@ export const Input = styled.input`
         padding: 2px;
         cursor: pointer;
     }
+    // No browser spinner arrows: they crowd the narrow fields, and the
+    // number fields already take dragging and the arrow keys.
     &[type="number"] {
         font-variant-numeric: tabular-nums;
+        -moz-appearance: textfield;
+        appearance: textfield;
+    }
+    &[type="number"]::-webkit-inner-spin-button,
+    &[type="number"]::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
     }
 `;
 
@@ -339,8 +388,16 @@ export const Menu = styled(Popover)`
     }
     > a:hover,
     > button:hover,
-    > button[aria-pressed="true"] {
+    > button[aria-pressed="true"],
+    > button[aria-checked="true"] {
         background: var(--surface-raised);
+    }
+    // A thin line between groups of rows.
+    > hr {
+        height: 1px;
+        margin: 4px 6px;
+        border: 0;
+        background: var(--border);
     }
 `;
 
@@ -356,7 +413,7 @@ export const Avatar = styled.span<{ $size?: number; $color?: string }>`
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: ${(p) => p.$color ?? "var(--accent)"};
+    background: ${(p) => p.$color ?? "var(--accent-fill)"};
     color: ${(p) => (p.$color ? "#fff" : "var(--accent-text)")};
     font-size: ${(p) => Math.round((p.$size ?? 30) * 0.4)}px;
     font-weight: 700;
