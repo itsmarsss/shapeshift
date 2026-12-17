@@ -35,7 +35,7 @@ describe("describeDiff", () => {
         ]);
         expect(last()).toBe("Added 3 objects");
         s().run({ type: "addLight", light: "point" });
-        expect(last()).toBe("Added Point Light");
+        expect(last()).toBe("Added Bulb");
     });
 
     it("describes the lighting preset", () => {

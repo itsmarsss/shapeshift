@@ -64,7 +64,7 @@ export const LIBRARY: LibraryItem[] = [
     },
     {
         id: "lamp",
-        name: "Lamp",
+        name: "Floor lamp",
         parts: [
             { primitive: "cylinder", name: "Base", geometry: { radiusTop: 0.18, radiusBottom: 0.2, height: 0.05 }, at: [0, 0.025, 0], color: STEEL },
             { primitive: "cylinder", name: "Pole", geometry: { radiusTop: 0.025, radiusBottom: 0.025, height: 1.2 }, at: [0, 0.65, 0], color: STEEL },

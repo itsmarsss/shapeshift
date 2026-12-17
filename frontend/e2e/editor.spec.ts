@@ -253,14 +253,14 @@ test('keeps the inspector simple, with exact numbers in a section that stays ope
   await expect(page.getByText('Lighting', { exact: true })).toBeVisible()
   await expect(page.locator('select').filter({ hasText: 'Studio' }).last()).toHaveValue('studio')
   // The scene panel lists things by name, and picks them.
-  await page.getByRole('option', { name: 'Sphere', exact: true }).click()
+  await page.getByRole('list', { name: 'Objects' }).getByRole('button', { name: 'Sphere', exact: true }).click()
 
-  await page.getByRole('button', { name: 'Position, rotation and size' }).click()
+  await page.getByRole('button', { name: 'Position and rotation' }).click()
   await expect(page.getByText('Position (m)')).toBeVisible()
   // The choice sticks for the next object.
   await page.getByTitle('Add box').click()
   await expect(page.getByText('Position (m)')).toBeVisible()
-  await page.getByRole('button', { name: 'Position, rotation and size' }).click()
+  await page.getByRole('button', { name: 'Position and rotation' }).click()
   await expect(page.getByText('Position (m)')).toHaveCount(0)
 })
 
@@ -292,8 +292,8 @@ test('keeps the get-started card clear of the side panels', async ({ page }) => 
   await openEditor(page)
   const card = page.getByRole('region', { name: 'Get started' })
   // Docked, the inspector shows the scene settings beside the card, not under it.
-  await expect(page.getByText('Scene', { exact: true })).toBeVisible()
-  const scene = (await page.getByText('Scene', { exact: true }).locator('..').locator('..').boundingBox())!
+  await expect(page.getByText('Details', { exact: true })).toBeVisible()
+  const scene = (await page.getByText('Details', { exact: true }).locator('..').locator('..').boundingBox())!
   expect((await card.boundingBox())!.x).toBeGreaterThanOrEqual(scene.x + scene.width)
 })
 
@@ -379,7 +379,8 @@ test('adds a ready-made object as one group', async ({ page }) => {
   await page.getByTitle('All shapes').click()
   await page.getByRole('tab', { name: 'Objects' }).click()
   await page.getByTitle('Add a chair').click()
-  await expect(page.getByText(/group “Chair”/)).toBeVisible()
+  // The whole chair is picked, as its group.
+  await expect(page.getByLabel('Group name')).toHaveValue('Chair')
   await expect.poll(countNamed(page, 'Seat')).toBe(1)
   await page.getByTitle('Undo').click()
   await expect.poll(countNamed(page, 'Seat')).toBe(0)
@@ -474,7 +475,7 @@ test('docks the inspector beside the view or floats it where it is dragged', asy
   await inspector.click()
   await expect.poll(async () => (await view()).x).toBeLessThan(10)
   // Floating, it can be dragged by its header and stays there after a reload.
-  const header = page.getByText('Inspector', { exact: true })
+  const header = page.getByText('Details', { exact: true })
   const from = (await header.boundingBox())!
   await page.mouse.move(from.x + 10, from.y + 5)
   await page.mouse.down()
@@ -483,7 +484,7 @@ test('docks the inspector beside the view or floats it where it is dragged', asy
   await expect.poll(async () => (await header.boundingBox())!.x).toBeGreaterThan(from.x + 250)
   await page.reload()
   await page.getByTitle('Add box').click()
-  await expect.poll(async () => (await page.getByText('Inspector', { exact: true }).boundingBox())?.x ?? 0).toBeGreaterThan(from.x + 250)
+  await expect.poll(async () => (await page.getByText('Details', { exact: true }).boundingBox())?.x ?? 0).toBeGreaterThan(from.x + 250)
 
   await page.getByRole('button', { name: 'Dock to the left side' }).click()
   await expect.poll(async () => (await view()).x).toBeGreaterThan(250)
@@ -498,7 +499,7 @@ test('shows a bar for the selected shape while the inspector is closed', async (
   await expect(bar).toBeVisible()
   await bar.getByTitle('Duplicate').click()
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('shapeshift-scene') ?? '{"objects":[]}').objects.length)).toBe(2)
-  await bar.getByTitle('More settings (inspector)').click()
+  await bar.getByTitle('More settings').click()
   await expect(bar).toHaveCount(0)
 })
 
@@ -566,7 +567,7 @@ test('docks panels in rows along the top and bottom of the screen', async ({ pag
 
   // The inspector on the top edge: a row under the top bar, and the view
   // starts below it.
-  const header = (await page.getByText('Inspector', { exact: true }).boundingBox())!
+  const header = (await page.getByText('Details', { exact: true }).boundingBox())!
   await carry({ x: header.x + 10, y: header.y + 5 }, { x: 700, y: 70 })
   await expect.poll(async () => (await view()).y).toBeGreaterThan(48 + 200)
   await expect.poll(async () => (await view()).x).toBeLessThan(10)

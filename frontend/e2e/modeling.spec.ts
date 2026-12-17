@@ -8,7 +8,7 @@ const field = (page: Page, label: string, index = 0) =>
 // The scene panel lists everything by name once nothing is selected.
 const pick = async (page: Page, name: string) => {
   await page.keyboard.press('Escape')
-  const row = page.getByRole('option', { name, exact: true })
+  const row = page.getByRole('list', { name: 'Objects' }).getByRole('button', { name, exact: true })
   if (!(await row.isVisible())) await page.getByTitle('Inspector').click()
   await row.click()
 }
@@ -41,7 +41,7 @@ test('cuts holes out of a group and keeps the parts editable', async ({ page }) 
   await expect(page.getByRole('radio', { name: 'Hole' })).toHaveAttribute('aria-checked', 'true')
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.press('ControlOrMeta+g')
-  await expect(page.getByText(/group “Group”/)).toBeVisible()
+  await expect(page.getByLabel('Group name')).toHaveValue('Group')
   await expect(page.getByRole('radio', { name: 'Hole' })).toHaveAttribute('aria-checked', 'false')
 
   await fromFileMenu(page, 'Export for 3D printing')
@@ -55,7 +55,7 @@ test('cuts holes out of a group and keeps the parts editable', async ({ page }) 
   await expect(page.getByRole('radio', { name: 'Hole' })).toHaveAttribute('aria-checked', 'true')
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.press('ControlOrMeta+Shift+g')
-  await expect(page.getByText(/group “Group”/)).toHaveCount(0)
+  await expect(page.getByLabel('Group name')).toHaveCount(0)
   await pick(page, 'Cylinder')
   await page.getByRole('radio', { name: 'Solid' }).click()
   await expect(page.getByRole('radio', { name: 'Solid' })).toHaveAttribute('aria-checked', 'true')
@@ -67,12 +67,13 @@ test('aligns and mirrors the selection', async ({ page }) => {
   await page.keyboard.press('2')
   await pick(page, 'Sphere')
   // Exact numbers live in a section that stays open once opened.
-  await page.getByRole('button', { name: 'Position, rotation and size' }).click()
+  await page.getByRole('button', { name: 'Position and rotation' }).click()
   await field(page, 'Position (m)').fill('3')
   await field(page, 'Position (m)', 1).fill('2')
   await field(page, 'Position (m)', 1).blur()
   await page.keyboard.press('ControlOrMeta+a')
-  await page.getByTitle('Align X min').click()
+  await page.getByRole('button', { name: 'Arrange and align' }).click()
+  await page.getByTitle('Line up the left sides').click()
   await pick(page, 'Sphere')
   await expect(field(page, 'Position (m)')).toHaveValue('0')
   await page.keyboard.press('d')
@@ -80,9 +81,9 @@ test('aligns and mirrors the selection', async ({ page }) => {
 
   await pick(page, 'Box')
   await page.getByTitle('Mirror across X').click()
-  await expect(field(page, 'Scale')).toHaveValue('-1')
+  await expect(field(page, 'Stretch')).toHaveValue('-1')
   await page.getByTitle('Undo').click()
-  await expect(field(page, 'Scale')).toHaveValue('1')
+  await expect(field(page, 'Stretch')).toHaveValue('1')
 })
 
 test('measures between two points until cleared', async ({ page }) => {
