@@ -252,7 +252,7 @@ export function ColorPicker({ value, onChange, onCommit, label = "Color", swatch
             </Trigger>
             {open &&
                 createPortal(
-                    <Pop ref={pop} role="dialog" aria-label={`Pick ${label.toLowerCase()}`} style={pos}>
+                    <Pop ref={pop} role="dialog" aria-label={`Pick ${label.toLowerCase()}`} data-popover style={pos}>
                         <Swatches>
                             {SWATCHES.map((c) => (
                                 <Swatch key={c} type="button" title={c} aria-label={c} $color={c} $active={c === value} onClick={() => emit(c)} />
