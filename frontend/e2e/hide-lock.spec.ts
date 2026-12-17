@@ -54,7 +54,8 @@ test('a group row hides and locks all of its parts', async ({ page }) => {
   const list = await sceneList(page)
   // Grouping names it "Group" unless that name is taken.
   const group = 'Group'
-  await expect(list.getByRole('button', { name: group, exact: true })).toBeVisible()
+  // The row reads "Group 2" (the name and how many parts), so find it by its tip.
+  await expect(list.getByTitle(`Select all of ${group}`)).toBeVisible()
 
   await page.getByRole('button', { name: `Hide ${group}` }).click()
   await expect(page.getByText('2 hidden')).toBeVisible()
