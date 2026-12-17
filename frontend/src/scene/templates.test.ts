@@ -75,11 +75,20 @@ describe("things to print", () => {
         expect(startingPrintSize(0.52, s().doc.forPrint)).toBe(52);
     });
 
+    it("would notice a name lifted just 1 mm off the keychain, which prints as a loose piece", () => {
+        applyTemplate(findTemplate("keychain")!);
+        expect(checkScene(s().doc)).toEqual([]);
+        s().run({ type: "transform", target: "Name", position: [0, 0.01, 0], relative: true });
+        expect(checkScene(s().doc).map((i) => i.kind)).toEqual(["gap"]);
+    });
+
     it("would notice a name lifted off the keychain", () => {
         applyTemplate(findTemplate("keychain")!);
         s().run({ type: "transform", target: "Name", position: [0, 0.03, 0], relative: true });
-        // 3 mm up: just short of the tag.
-        expect(checkScene(s().doc).map((i) => i.kind)).toEqual(["gap"]);
+        // 3 mm up: just short of the tag, said in mm like the rest of the scene.
+        const [short] = checkScene(s().doc);
+        expect(short.kind).toBe("gap");
+        expect(short.message).toContain("3 mm short of Tag");
         s().run({ type: "transform", target: "Name", position: [0, 0.1, 0], relative: true });
         expect(checkScene(s().doc).map((i) => i.kind)).toEqual(["floating"]);
     });

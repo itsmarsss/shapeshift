@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AI_COMMANDS, Command } from "./schema";
 
 const DESCRIPTIONS: Record<(typeof AI_COMMANDS)[number], string> = {
-    add: "Add a shape. Set geometry for exact dimensions (its type must match the primitive), or scale to stretch it. Without a position it rests on the ground in the nearest free spot. A box's radius rounds its edges and corners: use it for soft, made-looking things like phones, cushions, coasters, keychains and tags.",
+    add: "Add a shape. Set geometry for exact dimensions (its type must match the primitive), or scale to stretch it. Without a position it rests on the ground in the nearest free spot. A box's radius rounds its edges and corners: use it for soft, made-looking things like phones, cushions, coasters, keychains and tags. In a scene made for 3D printing, one unit prints as 100 mm, so size things in units of 100 mm: a 50 mm keychain is 0.5 wide, 3 mm thick is 0.03, and a 20 mm cube is 0.2. Keep raised parts (names, rims) at least 1 mm (0.01) tall and resting right on their base.",
     remove: "Delete an object.",
     duplicate: "Copy an object, offset by `offset` (default [0.5, 0, 0.5]).",
     transform: "Set position, rotation (radians) and scale. With relative: true, position and rotation are added and scale is multiplied.",

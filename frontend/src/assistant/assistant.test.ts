@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { describeScene, worldBounds } from "./assistant";
+import { describeScene, PRINT_NOTE, worldBounds } from "./assistant";
 import { requestWindow, runTurn } from "./agent";
-import { executeToolCalls, newTurnContext } from "./executor";
+import { executeToolCalls, newTurnContext, printSizeError } from "./executor";
+import { applyTemplate, findTemplate } from "../scene/templates";
 import type { WireMessage } from "@shapeshift/shared/assistant/protocol";
 import { parseToolCall, TOOLS } from "@shapeshift/shared/assistant/tools";
 import { AgentError, type Transport } from "./transport";
@@ -339,5 +340,48 @@ describe("agent loop", () => {
         expect(window.length).toBeLessThanOrEqual(120);
         expect(window[0].role).toBe("user");
         expect(window[window.length - 1]).toBe(conversation[conversation.length - 1]);
+    });
+});
+
+describe("scenes made for printing", () => {
+    it("tells the model the scene is in mm at 100 mm a unit, and what each part prints at", () => {
+        applyTemplate(findTemplate("keychain")!);
+        const text = describeScene(s().doc, null);
+        expect(text.split("\n")[0]).toBe(PRINT_NOTE);
+        expect(text).toContain("prints 52x3x20 mm");
+        // Every part reads as something hand-sized, the same numbers as its bounds.
+        const sizes = [...text.matchAll(/prints ([\d.]+)x([\d.]+)x([\d.]+) mm/g)].map((m) => m.slice(1).map(Number));
+        expect(sizes).toHaveLength(s().doc.objects.length);
+        for (const size of sizes) {
+            expect(Math.max(...size)).toBeGreaterThanOrEqual(1);
+            expect(Math.max(...size)).toBeLessThanOrEqual(200);
+        }
+        // The tool docs say how to size things for print.
+        expect(TOOLS.find((t) => t.name === "add")!.description).toContain("a 50 mm keychain is 0.5 wide");
+    });
+
+    it("says nothing about printing or mm in an everyday scene", () => {
+        s().run({ type: "add", primitive: "box" });
+        const text = describeScene(s().doc, null);
+        expect(text).not.toContain("mm");
+        expect(text).not.toContain(PRINT_NOTE);
+    });
+
+    it("turns away a shape sized in mm by mistake, and says what to send instead", () => {
+        s().run({ type: "forPrint", on: true });
+        const ctx = newTurnContext("p1");
+        const { messages } = executeToolCalls(
+            [
+                call("add", { primitive: "box", name: "Tag", geometry: { type: "box", width: 50, height: 3, depth: 20 } }),
+                call("add", { primitive: "box", name: "Tag", geometry: { type: "box", width: 0.5, height: 0.03, depth: 0.2 } }),
+            ],
+            ctx
+        );
+        expect(messages.map((m) => !!m.is_error)).toEqual([true, false]);
+        expect(messages[0].content).toContain("send 0.5");
+        expect(s().doc.objects.map((o) => o.geometry)).toEqual([{ type: "box", width: 0.5, height: 0.03, depth: 0.2 }]);
+        expect(JSON.parse(messages[1].content).objects[0]).toContain("prints 50x3x20 mm");
+        expect(printSizeError({ type: "add", primitive: "box", geometry: { type: "box", width: 50, height: 3, depth: 20 } }, false)).toBeNull();
+        expect(printSizeError({ type: "add", primitive: "polygon", geometry: { type: "polygon", radius: 0.2, sides: 12, height: 0.1 } }, true)).toBeNull();
     });
 });
