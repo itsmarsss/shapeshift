@@ -261,7 +261,7 @@ function RailPopup({ anchor, label, onClose, children }: { anchor: HTMLElement; 
     const compact = window.matchMedia(COMPACT).matches;
     const style = compact ? { left: 12, bottom: window.innerHeight - rect.top + 8 } : { left: rect.right + 8, top: Math.max(56, Math.min(rect.top - 4, window.innerHeight - 360)) };
     return createPortal(
-        <Picker ref={ref} role="dialog" aria-label={label} style={style}>
+        <Picker ref={ref} role="dialog" aria-label={label} data-popover style={style}>
             {children}
         </Picker>,
         document.body
