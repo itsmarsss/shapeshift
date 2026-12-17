@@ -59,7 +59,8 @@ test('joins the waitlist once', async ({ page }) => {
 
 test('shows a friendly message for links that no longer exist', async ({ page }) => {
   await page.goto('/s/AAAAAAAAAA')
-  await expect(page.getByText("This link isn't shared anymore.")).toBeVisible()
+  await expect(page.getByText("We couldn't find this scene.")).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Browse Explore' })).toHaveAttribute('href', '/explore')
 })
 
 test('shows signed-in people their scenes before the editor', async ({ page }) => {
@@ -90,7 +91,7 @@ test('shows signed-in people their scenes before the editor', async ({ page }) =
 
   await page.goto('/')
   await page.getByTitle(email).click()
-  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
   // Signed out, the front page is the landing page.
   await expect(page.getByRole('heading', { level: 1 })).toContainText('3D')
   // Followed by address rather than clicked: the 3D hero keeps CI's software
@@ -118,7 +119,10 @@ test('lists a scene in Explore only when its owner chooses to', async ({ page })
   await expect(dialog.getByText('Anyone with the link can view')).toBeVisible()
   // Sharing a link alone doesn't list it.
   expect(await listed()).toBe(before)
-  await dialog.getByLabel('Show in Explore').check()
+  // An untitled scene needs a name before it can be listed.
+  await dialog.getByLabel('Show in Explore').click()
+  await dialog.getByLabel('Scene name').fill('Box on show')
+  await dialog.getByLabel('Scene name').press('Enter')
   await expect.poll(listed).toBe(Math.min(before + 1, 24))
 
   await page.goto('/explore')
