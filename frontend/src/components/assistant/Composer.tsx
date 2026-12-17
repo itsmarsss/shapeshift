@@ -153,7 +153,7 @@ export const RoundButton = styled.button<{ $tone?: "accent" | "danger" | "plain"
     justify-content: center;
     border-radius: 8px;
     border: 0;
-    background: ${(p) => (p.$tone === "accent" ? "var(--accent)" : p.$tone === "danger" ? "var(--danger)" : "transparent")};
+    background: ${(p) => (p.$tone === "accent" ? "var(--accent-fill)" : p.$tone === "danger" ? "var(--danger)" : "transparent")};
     color: ${(p) => (p.$tone === "plain" ? "var(--text-muted)" : "#fff")};
     transition: opacity 0.12s ease, background 0.12s ease;
     ${(p) => (p.$live ? "color: var(--danger); box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 35%, transparent);" : "")}

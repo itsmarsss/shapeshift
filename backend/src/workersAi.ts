@@ -14,9 +14,12 @@ const TOOL_PARAMS = TOOLS.map((t) => ({
 // Says what actually went wrong, for the errors Workers AI gives a code to.
 export function aiError(err: unknown): ProviderError {
     const text = err instanceof Error ? err.message : String(err);
-    // The account's free daily allowance; it resets at midnight UTC.
-    if (/\b4006\b|daily free allocation/i.test(text)) return new ProviderError("overloaded", "The free assistant has used up today's capacity. It's back after midnight UTC.");
+    // The account's free daily allowance; it resets at midnight UTC. Trying
+    // again before then can't work, so it isn't marked as a busy model.
+    if (/\b4006\b|daily free allocation/i.test(text)) return new ProviderError("not_configured", "The free assistant has used up today's capacity. It's back after midnight UTC.");
     if (/\b5035\b|not available on the Workers Free plan/i.test(text)) return new ProviderError("not_configured", "This model needs Cloudflare's paid Workers plan.");
+    // No AI binding, or a model id Workers AI doesn't know. Retrying won't help either.
+    if (/\bbinding\b|not found|no such model|\b5007\b|reading 'run'/i.test(text)) return new ProviderError("not_configured", "The assistant isn't set up on this server.");
     return new ProviderError("overloaded", "The model is busy right now. Try again in a moment.");
 }
 
