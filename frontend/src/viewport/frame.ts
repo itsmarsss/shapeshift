@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { CameraControls } from "@react-three/drei";
 import { worldBounds } from "../assistant/assistant";
 import { useScene } from "../scene/store";
+import type { SceneObject, Vec3 } from "@shapeshift/shared/scene/schema";
 
 // Camera moves that buttons, shortcuts and dialogs outside the canvas can ask
 // for. CameraBridge, inside the canvas, hands over the camera controls; a move
@@ -64,19 +65,28 @@ function padding(box: THREE.Box3) {
     };
 }
 
-// Everything, or just the selection when there is one. Flat ground planes are
-// left out of "everything", so the camera frames the subject.
-function bounds(onlySelection: boolean) {
-    const { doc, selectedIds } = useScene.getState();
-    const picked = onlySelection ? selectedIds : [];
-    const objects = picked.length ? doc.objects.filter((o) => picked.includes(o.id)) : doc.objects.filter((o) => o.geometry.type !== "plane");
-    const lights = picked.length ? doc.lights.filter((l) => picked.includes(l.id)) : [];
-    const list = objects.length || lights.length || picked.length ? objects : doc.objects;
+// The objects' combined bounds. With `skipPlanes`, flat ground planes are left
+// out unless there's nothing else.
+function objectsBox(objects: SceneObject[], skipPlanes = true) {
+    const solid = skipPlanes ? objects.filter((o) => o.geometry.type !== "plane") : objects;
     const box = new THREE.Box3();
-    for (const o of list) {
+    for (const o of solid.length ? solid : objects) {
         const b = worldBounds(o);
         box.expandByPoint(new THREE.Vector3(...b.min)).expandByPoint(new THREE.Vector3(...b.max));
     }
+    return box;
+}
+
+// Everything, or just the selection when there is one. Flat ground planes are
+// left out of "everything", so the camera frames the subject. Selected lights
+// alone come with the scene around them, so they're seen in context rather
+// than as a dot in empty space.
+function bounds(onlySelection: boolean) {
+    const { doc, selectedIds } = useScene.getState();
+    const picked = onlySelection ? selectedIds : [];
+    const objects = picked.length ? doc.objects.filter((o) => picked.includes(o.id)) : doc.objects;
+    const lights = picked.length ? doc.lights.filter((l) => picked.includes(l.id)) : [];
+    const box = objects.length ? objectsBox(objects, !picked.length) : objectsBox(doc.objects);
     for (const l of lights) box.expandByPoint(new THREE.Vector3(...l.position));
     if (box.isEmpty()) return null;
     // A single point (one light) still needs some room around it.
@@ -120,6 +130,45 @@ export function frameSelection() {
         const box = bounds(true);
         if (box) void c.fitToBox(box, true, padding(box));
     });
+}
+
+// Whether a point shows on screen, clear of the edges (the top bar and the
+// rail sit over them).
+function onScreen(camera: THREE.Camera, point: THREE.Vector3) {
+    const p = point.clone().project(camera);
+    return p.z < 1 && Math.abs(p.x) < 0.8 && p.y > -0.75 && p.y < 0.7;
+}
+
+// Where a new light goes so it lands in view: above the scene and a little
+// toward the camera, aimed at the scene's middle (with nothing in the scene,
+// above what the camera looks at). A light already there pushes the new one
+// to the side. Null until the view exists, so the light keeps its default.
+export function lightSpot(): { position: Vec3; aim: Vec3 } | null {
+    if (!controls) return null;
+    const camera = controls.camera;
+    camera.updateMatrixWorld();
+    const { doc } = useScene.getState();
+    const box = objectsBox(doc.objects);
+    const target = controls.getTarget(new THREE.Vector3());
+    const center = box.isEmpty() ? new THREE.Vector3(target.x, 0, target.z) : box.getCenter(new THREE.Vector3());
+    const top = box.isEmpty() ? 0 : box.max.y;
+    const reach = box.isEmpty() ? 1 : Math.max(1, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2);
+    const toward = camera.position.clone().sub(center).setY(0);
+    if (toward.lengthSq() < 1e-6) toward.set(0, 0, 1);
+    toward.normalize();
+    const side = new THREE.Vector3(toward.z, 0, -toward.x);
+    const taken = (p: THREE.Vector3) => doc.lights.some((l) => p.distanceTo(new THREE.Vector3(...l.position)) < 0.6);
+    let fallback: THREE.Vector3 | null = null;
+    for (const rise of [2, 1.5, 1, 0.6])
+        for (const shift of [0, 1, -1, 2, -2]) {
+            const p = center.clone().addScaledVector(toward, reach * 0.5).addScaledVector(side, shift);
+            p.y = top + rise;
+            if (!onScreen(camera, p)) continue;
+            if (!taken(p)) return { position: p.toArray() as Vec3, aim: center.toArray() as Vec3 };
+            fallback ??= p;
+        }
+    const p = fallback ?? center.clone().setY(top + 0.6);
+    return { position: p.toArray() as Vec3, aim: center.toArray() as Vec3 };
 }
 
 // Side views sit a hair above level: exactly level, the gizmo flips its up arrow.

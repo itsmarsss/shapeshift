@@ -28,6 +28,10 @@ import { useScrollEdges } from "../ui/hooks";
 import { COMPACT, useCompact } from "../ui/compact";
 import { pulse } from "../ui/keyframes";
 import { useTools, type Tool } from "../viewport/tools";
+import { lightSpot } from "../viewport/frame";
+import { useRailPopup } from "../ui/railPopup";
+import { useSettings } from "../settings/store";
+import { formatLength } from "../ui/units";
 
 const Rail = styled.div`
     position: absolute;
@@ -192,9 +196,9 @@ function addTip(primitive: Primitive) {
 }
 
 const LIGHTS: { light: LightType; label: string; name: string; tip: string; Icon: typeof Cube }[] = [
-    { light: "point", label: "Add point light", name: "Lamp", tip: "A bulb that lights everything around it", Icon: Lightbulb },
-    { light: "spot", label: "Add spot light", name: "Spot", tip: "A beam that lights one area, like a torch", Icon: Flashlight },
-    { light: "directional", label: "Add sunlight", name: "Sun", tip: "Even light from far away, with sharp shadows", Icon: Sun },
+    { light: "point", label: "Add a bulb", name: "Bulb", tip: "A bulb that lights everything around it", Icon: Lightbulb },
+    { light: "spot", label: "Add a spotlight", name: "Spotlight", tip: "A beam that lights one area, like a torch", Icon: Flashlight },
+    { light: "directional", label: "Add a sun", name: "Sun", tip: "Even light from far away, with sharp shadows", Icon: Sun },
 ];
 
 // The precise arrows, for one axis at a time. Day to day the handles on the
@@ -207,7 +211,7 @@ const TOOLS: { mode: TransformMode; label: string; name: string; Icon: typeof Cu
 ];
 
 const VIEW_TOOLS: { tool: Tool; label: string; name: string; tip: string; Icon: typeof Cube }[] = [
-    { tool: "workplane", label: "Workplane: build on any face", name: "Plane", tip: "Click a face, and new shapes and drags follow that surface", Icon: GridFour },
+    { tool: "workplane", label: "Workplane: build on any face", name: "Workplane", tip: "Click a face, and new shapes and drags follow that surface", Icon: GridFour },
     { tool: "ruler", label: "Ruler: measure between two points", name: "Ruler", tip: "Click two points to measure the distance between them", Icon: Ruler },
 ];
 
@@ -264,8 +268,13 @@ function RailPopup({ anchor, label, onClose, children }: { anchor: HTMLElement; 
     );
 }
 
+// A new light lands in view, above the scene, rather than at a fixed spot
+// that may be off-screen.
+function addLight(light: LightType) {
+    useScene.getState().run({ type: "addLight", light, ...lightSpot() });
+}
+
 function LightPicker({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
-    const run = useScene((s) => s.run);
     return (
         <RailPopup anchor={anchor} label="Lights" onClose={onClose}>
             {LIGHTS.map(({ light, label, name, tip, Icon }) => (
@@ -275,7 +284,7 @@ function LightPicker({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
                     title={label}
                     data-tip={tip}
                     onClick={() => {
-                        run({ type: "addLight", light });
+                        addLight(light);
                         onClose();
                     }}
                 >
@@ -344,7 +353,8 @@ function ShapePicker({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
 
 export function Toolbar() {
     const snapOn = useScene((s) => s.snap.enabled);
-    const run = useScene((s) => s.run);
+    const snapStep = useScene((s) => s.snap.translate);
+    const units = useSettings((s) => s.units);
     const mode = useScene((s) => s.mode);
     const transformMode = useScene((s) => s.transformMode);
     const setTransformMode = useScene((s) => s.setTransformMode);
@@ -357,6 +367,13 @@ export function Toolbar() {
     const closePicker = useCallback(() => setPicker(null), []);
     const closeLights = useCallback(() => setLights(null), []);
     const compact = useCompact();
+    // The start card steps aside while one of these is open (the light
+    // picker only exists on phones, and nothing shows in Preview).
+    const popupOpen = mode !== "render" && (!!picker || (compact && !!lights));
+    useEffect(() => {
+        useRailPopup.setState({ open: popupOpen });
+    }, [popupOpen]);
+    useEffect(() => () => useRailPopup.setState({ open: false }), []);
     const rail = useRef<HTMLDivElement>(null);
     useScrollEdges(rail, `${mode}-${compact}`);
 
@@ -395,7 +412,7 @@ export function Toolbar() {
                     </>
                 ) : (
                     LIGHTS.map(({ light, label, name, tip, Icon }) => (
-                        <RailButton key={light} title={label} data-tip={tip} onClick={() => run({ type: "addLight", light })}>
+                        <RailButton key={light} title={label} data-tip={tip} onClick={() => addLight(light)}>
                             <Icon size={20} />
                             <span>{name}</span>
                         </RailButton>
@@ -435,7 +452,7 @@ export function Toolbar() {
                     <RailButton
                         $active={snapOn}
                         aria-pressed={snapOn}
-                        title={snapOn ? "Snapping on: moves in steps. Click to turn off" : "Snap to steps while moving"}
+                        title={snapOn ? `Snapping on: moves in ${formatLength(snapStep, units)} steps. Click to turn off` : "Snap to steps while moving"}
                         data-tip="Moves, turns and resizes in even steps, so things line up"
                         onClick={() => useScene.getState().setSnap({ enabled: !snapOn })}
                     >

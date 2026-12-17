@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Command, SceneDoc } from "@shapeshift/shared/scene/schema";
 import { emptyDoc, useScene } from "./store";
+import { freeSpot } from "./commands";
 
 const s = () => useScene.getState();
 
@@ -43,6 +44,27 @@ describe("commands", () => {
         const [r] = s().run({ type: "duplicate", target: "Box", offset: [1, 0, 0] });
         expect(r.ok).toBe(true);
         expect(s().doc.objects.map((o) => o.position[0])).toEqual([1, 2]);
+    });
+
+    it("names a copy with the next number instead of adding another", () => {
+        s().run({ type: "add", primitive: "box" });
+        s().run({ type: "duplicate", target: "Box" });
+        s().run({ type: "add", primitive: "cone", name: "Cone 7" });
+        s().run({ type: "duplicate", target: "Cone 7" });
+        expect(s().doc.objects.map((o) => o.name)).toEqual(["Box", "Box 2", "Cone 7", "Cone 8"]);
+        // The next number that's free, when the one after is taken.
+        s().run({ type: "duplicate", target: "Cone 7" });
+        expect(s().doc.objects.at(-1)!.name).toBe("Cone 9");
+        // Renaming a thing to its own name keeps it.
+        s().run({ type: "rename", target: "Cone 8", name: "Cone 8" });
+        expect(s().doc.objects[3].name).toBe("Cone 8");
+    });
+
+    it("finds the free spot nearest a given point", () => {
+        expect(freeSpot(s().doc)).toEqual([0, 0]);
+        expect(freeSpot(s().doc, [6.2, -2.9])).toEqual([6, -3]);
+        s().run({ type: "add", primitive: "box", position: [6, 0.5, -3] });
+        expect(freeSpot(s().doc, [6.2, -2.9])).toEqual([7.5, -3]);
     });
 
     it("reports missing targets without changing the scene", () => {

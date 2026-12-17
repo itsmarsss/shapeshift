@@ -5,7 +5,7 @@ import type { Primitive } from "@shapeshift/shared/scene/schema";
 import { ConeIcon, TorusIcon } from "../components/icons";
 import { useScene } from "../scene/store";
 import { restingAt } from "../scene/commands";
-import { duplicateSelection, removeSelection } from "../scene/selection";
+import { duplicateSelection, nextShapeColor, removeSelection } from "../scene/selection";
 import { floorPointAt, frameSelection, windowToView } from "../viewport/frame";
 import { toggleVoice } from "../ui/voice";
 import { PalmTracker } from "./palm";
@@ -17,7 +17,7 @@ type Item = { label: string; Icon: Icon | typeof ConeIcon | ComponentType<{ size
 function addShape(primitive: Primitive) {
     return ({ x, y }: { x: number; y: number }) => {
         const floor = floorPointAt(...windowToView(x, y));
-        useScene.getState().run({ type: "add", primitive, ...(floor ? { position: restingAt(primitive, floor[0], floor[1]) } : {}) });
+        useScene.getState().run({ type: "add", primitive, color: nextShapeColor(), ...(floor ? { position: restingAt(primitive, floor[0], floor[1]) } : {}) });
     };
 }
 

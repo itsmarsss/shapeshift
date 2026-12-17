@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import { DEFAULT_GEOMETRY, groupMembers, groupNames, restingPose } from "./commands";
+import { DEFAULT_GEOMETRY, freeSpot, groupMembers, groupNames, restingAt, restingPose } from "./commands";
 import type { Axis, Command, Primitive, Vec3 } from "@shapeshift/shared/scene/schema";
 import { hullPoints } from "./geometry";
 import { useScene } from "./store";
 import { useTools, workplaneQuaternion } from "../viewport/tools";
+import { cameraControls, showIfOffscreen } from "../viewport/frame";
 
 // Editor actions on the whole selection, shared by shortcuts and the inspector.
 
@@ -113,11 +114,37 @@ const SPOTS: [number, number][] = [];
 for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) SPOTS.push([x * 1.5, z * 1.5]);
 SPOTS.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 
-// Adds a shape sitting on the workplane, in the nearest free spot.
+// Soft colors that new shapes take in turn, so a few added shapes don't make
+// a wall of identical grey. Muted enough to sit well on either theme.
+export const SHAPE_COLORS = ["#7fa7d9", "#e09f7d", "#8fc29a", "#d8bf6f", "#a996d6", "#d98fa6"];
+
+// The next color in turn: the one used least so far, earliest first.
+export function nextShapeColor(): string {
+    const used = useScene.getState().doc.objects.map((o) => o.material.color);
+    const count = (c: string) => used.filter((u) => u === c).length;
+    return SHAPE_COLORS.reduce((best, c) => (count(c) < count(best) ? c : best));
+}
+
+// Adds a shape sitting on the workplane (or on the floor near where the camera
+// looks), in the nearest free spot, and brings it into view if it landed
+// off-screen. A shape already in view leaves the camera alone.
 export function addShape(primitive: Primitive) {
+    const results = placeShape(primitive);
+    const created = results.flatMap((r) => (r.ok ? r.created : []));
+    if (created.length && cameraControls()) showIfOffscreen(created);
+    return results;
+}
+
+function placeShape(primitive: Primitive) {
     const s = useScene.getState();
+    const color = nextShapeColor();
     const wp = useTools.getState().workplane;
-    if (!wp) return s.run({ type: "add", primitive });
+    if (!wp) {
+        const target = cameraControls()?.getTarget(new THREE.Vector3());
+        if (!target) return s.run({ type: "add", primitive, color });
+        const [x, z] = freeSpot(s.doc, [target.x, target.z]);
+        return s.run({ type: "add", primitive, color, position: restingAt(primitive, x, z) });
+    }
     const geometry = DEFAULT_GEOMETRY[primitive];
     const turn = workplaneQuaternion(wp);
     const rotation = turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...restingPose(geometry, 1).rotation)));
@@ -133,6 +160,7 @@ export function addShape(primitive: Primitive) {
     return s.run({
         type: "add",
         primitive,
+        color,
         position: spot.toArray() as Vec3,
         rotation: [euler.x, euler.y, euler.z],
     });
