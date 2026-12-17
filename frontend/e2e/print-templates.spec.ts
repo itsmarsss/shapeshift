@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test'
 import { countNamed, fromFileMenu, openEditor } from './helpers'
 
 test('opens the keychain from a link with its name ready to change, and prints it at its own size', async ({ page }) => {
-  await openEditor(page, '/edit?template=keychain')
+  // Not openEditor: its Escape would clear the name the keychain opens with.
+  await page.addInitScript(() => localStorage.setItem('shapeshift-onboarded', '1'))
+  await page.goto('/edit?template=keychain')
   const name = page.getByLabel('Text', { exact: true })
   await expect(name).toHaveValue('Alex')
   await name.fill('Robin')
