@@ -90,7 +90,7 @@ test('keyframes the selection on the timeline', async ({ page }) => {
   await openEditor(page)
   await page.getByTitle('Add sphere').click()
   await page.getByTitle('Animation timeline').click()
-  await expect(page.getByText(/press Keyframe/)).toBeVisible()
+  await expect(page.getByText(/Keyframe to save this pose/)).toBeVisible()
   await page.getByRole('button', { name: 'Keyframe', exact: true }).click()
   await expect(page.getByTitle('Keyframe at 0s')).toBeVisible()
 })
@@ -123,7 +123,7 @@ test('exports a shape for 3D printing', async ({ page }) => {
   await expect(dialog).toContainText('50 × 50 × 50 mm')
   const download = page.waitForEvent('download')
   await dialog.getByRole('button', { name: 'Download STL' }).click()
-  expect((await download).suggestedFilename()).toBe('scene.stl')
+  expect((await download).suggestedFilename()).toBe('shapeshift-scene.stl')
 })
 
 test('offers a way to start on an empty scene', async ({ page }) => {
@@ -400,7 +400,7 @@ test('sends anonymous usage events until turned off in settings', async ({ page 
   expect(JSON.stringify(events)).not.toMatch(/@/)
 
   await page.getByTitle(/Settings/).click()
-  await page.getByRole('button', { name: 'Data' }).click()
+  await page.getByRole('tab', { name: 'Data' }).click()
   await page.locator('div').filter({ hasText: /^Share anonymous usage/ }).getByRole('switch').click()
   await page.keyboard.press('Escape')
   const sent = events.length

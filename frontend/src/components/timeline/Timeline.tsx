@@ -10,7 +10,9 @@ import type { Command } from "@shapeshift/shared/scene/schema";
 import { useScene } from "../../scene/store";
 import { useTimeline } from "../../scene/timeline";
 import { Button, IconButton, Input, Panel } from "../ui";
-import { COMPACT } from "../../ui/compact";
+import { COMPACT, isCompact } from "../../ui/compact";
+import { touchOnly } from "../../ui/touch";
+import { useUI } from "../../ui/store";
 
 export const TIMELINE_HEIGHT = 92;
 
@@ -88,7 +90,7 @@ const Track = styled.div`
     user-select: none;
 `;
 
-const Tick = styled.div<{ $major: boolean }>`
+const Tick = styled.div<{ $major: boolean; $end: boolean }>`
     position: absolute;
     bottom: 0;
     width: 1px;
@@ -102,6 +104,8 @@ const Tick = styled.div<{ $major: boolean }>`
         color: var(--text-faint);
         font-size: 10px;
     }
+    // The label at the very end sits inside the track instead of running off it.
+    ${(p) => p.$end && "span { left: auto; right: 3px; }"}
 `;
 
 const Diamond = styled.button<{ $active: boolean; $faint: boolean }>`
@@ -155,6 +159,17 @@ const Side = styled.div`
     flex-direction: column;
     gap: 4px;
     align-items: stretch;
+
+    // Buttons that can't be used yet look it.
+    button:disabled {
+        opacity: 0.4;
+    }
+`;
+
+const SideRow = styled.div`
+    display: flex;
+    gap: 2px;
+    align-items: center;
 `;
 
 const KeyButton = styled(Button).attrs({ $variant: "outline" })`
@@ -166,6 +181,7 @@ const Length = styled.label`
     display: flex;
     align-items: center;
     gap: 4px;
+    margin-right: 6px;
     color: var(--text-muted);
     font-size: 11px;
 
@@ -214,6 +230,16 @@ export function Timeline() {
         run(ids.map((target): Command => ({ type: "removeKeyframe", target, time: t })));
     }
 
+    // On a phone the timeline and the history share the bottom of the screen,
+    // so opening one closes the other.
+    useEffect(() => {
+        if (!open || !isCompact()) return;
+        useUI.getState().setShowHistory(false);
+        return useUI.subscribe((s, prev) => {
+            if (s.showHistory && !prev.showHistory && isCompact()) setOpen(false);
+        });
+    }, [open, setOpen]);
+
     // Space plays and pauses, K adds a keyframe.
     useEffect(() => {
         if (!open) return;
@@ -245,6 +271,8 @@ export function Timeline() {
     const step = duration <= 5 ? 0.5 : duration <= 20 ? 1 : duration <= 60 ? 5 : 10;
     const ticks = Array.from({ length: Math.floor(duration / step) + 1 }, (_, i) => i * step);
     const pct = (t: number) => `${(t / duration) * 100}%`;
+    const press = touchOnly() ? "Tap" : "Click";
+    const hint = selectedIds.length ? `${press} Keyframe to save this pose.` : `Select a shape, then ${press.toLowerCase()} Keyframe.`;
 
     return (
         <AnimatePresence>
@@ -275,7 +303,7 @@ export function Timeline() {
                         }}
                     >
                         {ticks.map((t) => (
-                            <Tick key={t} $major={Number.isInteger(t)} style={{ left: pct(t) }}>
+                            <Tick key={t} $major={Number.isInteger(t)} $end={duration - t < step} style={{ left: pct(t) }}>
                                 {Number.isInteger(t) && <span>{t}s</span>}
                             </Tick>
                         ))}
@@ -296,8 +324,8 @@ export function Timeline() {
                         <Head style={{ left: pct(time) }} />
                         {recordNote && <Hint role="status">{recordNote}</Hint>}
                         {!recordNote && !animation.tracks.length && (
-                            <Hint title="Select a shape and press Keyframe. Move the playhead, move the shape, press Keyframe again. Or ask the assistant to “make it spin”.">
-                                Select a shape and press Keyframe to start.
+                            <Hint title={`${hint} Move the playhead, move the shape, then ${press.toLowerCase()} Keyframe again. Or ask the assistant to “make it spin”.`}>
+                                {hint}
                             </Hint>
                         )}
                     </Track>
@@ -306,7 +334,7 @@ export function Timeline() {
                             <DiamondsFour size={15} weight="fill" />
                             Keyframe
                         </KeyButton>
-                        <div style={{ display: "flex", gap: 2, alignItems: "center" }}>
+                        <SideRow>
                             <Length title="Animation length">
                                 <Input
                                     type="number"
@@ -336,7 +364,7 @@ export function Timeline() {
                             <IconButton $size={24} title="Delete this keyframe" disabled={!atKey || !selectedIds.length} onClick={removeKey}>
                                 <Trash size={14} />
                             </IconButton>
-                        </div>
+                        </SideRow>
                     </Side>
                     <IconButton $size={26} title="Close timeline" onClick={() => setOpen(false)} style={{ alignSelf: "flex-start" }}>
                         <X size={14} />

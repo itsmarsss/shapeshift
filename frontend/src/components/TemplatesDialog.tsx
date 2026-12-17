@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { shimmer } from "../ui/keyframes";
+import { pulse } from "../ui/keyframes";
 import styled from "styled-components";
 import { Dialog } from "../account/Dialog";
 import { useScene } from "../scene/store";
@@ -44,12 +44,15 @@ const Card = styled.button`
         object-fit: cover;
         background: var(--surface-raised);
     }
-    // Pictures are drawn one after another when the dialog opens; a sweep of
-    // light says one is on its way rather than missing.
+    // Pictures are drawn one after another when the dialog opens; a soft
+    // fade says one is on its way rather than missing.
     .blank {
-        background: linear-gradient(90deg, var(--surface-raised) 25%, var(--surface-hover) 50%, var(--surface-raised) 75%);
-        background-size: 200% 100%;
-        animation: ${shimmer} 1.4s linear infinite;
+        animation: ${pulse} 1.6s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .blank {
+            animation: none;
+        }
     }
     div {
         padding: 8px 10px 10px;
@@ -67,7 +70,7 @@ const Card = styled.button`
 function TemplateCard({ template, image, onPick }: { template: Template; image: string | null; onPick: () => void }) {
     return (
         <Card onClick={onPick}>
-            {image ? <img src={image} alt="" /> : <span className="blank" />}
+            {image ? <img src={image} alt="" /> : <span className="blank" aria-hidden />}
             <div>
                 <b>{template.name}</b>
                 <small>{template.blurb}</small>

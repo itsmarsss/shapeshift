@@ -48,7 +48,7 @@ test('cuts holes out of a group and keeps the parts editable', async ({ page }) 
   const dialog = page.getByRole('dialog', { name: 'Export for 3D printing' })
   const download = page.waitForEvent('download')
   await dialog.getByRole('button', { name: 'Download STL' }).click()
-  expect((await download).suggestedFilename()).toBe('scene.stl')
+  expect((await download).suggestedFilename()).toBe('shapeshift-scene.stl')
   await page.keyboard.press('Escape')
 
   await pick(page, 'Cylinder')
