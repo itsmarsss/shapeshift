@@ -20,7 +20,8 @@ import { duplicateSelection, groupSelection, removeSelection, selectedGroup, sel
 import { ENVIRONMENTS, type Command, type Environment, type Light, type Material, type SceneDoc, type SceneObject, type Vec3 } from "@shapeshift/shared/scene/schema";
 import { toggleInspector, useInspectorVisible } from "../ui/inspector";
 import { loadCsg } from "../scene/csg";
-import { UNIT_SCALE, useSettings } from "../settings/store";
+import { useSettings } from "../settings/store";
+import { useLengthUnit } from "../ui/units";
 import { ColorPicker } from "./ColorPicker";
 import { Slider } from "./Slider";
 import { shortcut } from "../ui/keys";
@@ -625,8 +626,9 @@ function SceneSection() {
     const run = useScene((s) => s.run);
     const snap = useScene((s) => s.snap);
     const setSnap = useScene((s) => s.setSnap);
-    const units = useSettings((s) => s.units);
-    const unit = UNIT_SCALE[units];
+    const forPrint = useScene((s) => !!s.doc.forPrint);
+    const length = useLengthUnit();
+    const unit = length.perUnit;
     return (
         <>
             <div>
@@ -654,6 +656,22 @@ function SceneSection() {
             </div>
             <div>
                 <HeadRow>
+                    <SectionTitle id="scene-print">For 3D printing</SectionTitle>
+                    <Segmented role="radiogroup" aria-labelledby="scene-print">
+                        <Segment type="button" role="radio" aria-checked={!forPrint} $active={!forPrint} onClick={() => forPrint && run({ type: "forPrint", on: false })}>
+                            Off
+                        </Segment>
+                        <Segment type="button" role="radio" aria-checked={forPrint} $active={forPrint} onClick={() => !forPrint && run({ type: "forPrint", on: true })}>
+                            On
+                        </Segment>
+                    </Segmented>
+                </HeadRow>
+                <Muted style={{ marginTop: 6 }}>
+                    {forPrint ? "Sizes show in mm, the size they print at. New shapes start small." : "Turn on to see sizes in mm, the size they print at."}
+                </Muted>
+            </div>
+            <div>
+                <HeadRow>
                     <SectionTitle id="scene-snapping">Snapping</SectionTitle>
                     <Segmented role="radiogroup" aria-labelledby="scene-snapping">
                         <Segment type="button" role="radio" aria-checked={!snap.enabled} $active={!snap.enabled} onClick={() => setSnap({ enabled: false })}>
@@ -667,8 +685,8 @@ function SceneSection() {
                 {snap.enabled && (
                     <Grid>
                         <Sub>
-                            Move ({units})
-                            <NumberInput value={snap.translate * unit} step={0.1 * unit} min={0.001 * unit} onChange={(v) => setSnap({ translate: v / unit })} />
+                            Move ({length.label})
+                            <NumberInput value={snap.translate * unit} step={length.move * unit} min={0.001 * unit} onChange={(v) => setSnap({ translate: v / unit })} />
                         </Sub>
                         <Sub>
                             Rotate (°)
@@ -693,9 +711,9 @@ function ShapeDetails({ selected }: { selected: SceneObject }) {
     const endCoalesce = useScene((s) => s.endCoalesce);
     const snap = useScene((s) => s.snap);
     const mode = useScene((s) => s.mode);
-    const units = useSettings((s) => s.units);
+    const length = useLengthUnit();
     const angleUnit = useSettings((s) => s.angleUnit);
-    const unit = UNIT_SCALE[units];
+    const unit = length.perUnit;
     const angle = angleUnit === "deg" ? DEG : 1;
     const m = selected.material;
     const glow = m.emissiveIntensity ?? 0;
@@ -764,12 +782,12 @@ function ShapeDetails({ selected }: { selected: SceneObject }) {
             <More id="transform" title="Position and rotation">
                 <ArrangeSection canAlign={false} />
                 <div>
-                    <FieldLabel>Position ({units})</FieldLabel>
+                    <FieldLabel>Position ({length.label})</FieldLabel>
                     <VectorField
                         label="Position"
                         value={pose?.position ?? selected.position}
                         scale={unit}
-                        step={(snap.enabled ? snap.translate : 0.1) * unit}
+                        step={(snap.enabled ? snap.translate : length.move) * unit}
                         onCommit={endCoalesce}
                         onChange={(position) => edit("position", transformCommand(selected.id, { position }))}
                     />

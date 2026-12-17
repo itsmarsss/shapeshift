@@ -139,14 +139,13 @@ export function printableBounds(doc: SceneDoc, ids: string[] = []) {
 }
 
 // The size the print dialog starts at, in millimetres for the longest side. A
-// scene made for printing (like the keychain template) says how big it is;
-// anything else starts at a medium size.
-export function startingPrintSize(longest: number | null, printScale?: number): number {
+// scene made for printing (a print template, an imported STL) starts at its
+// real size at the one scale; anything else at that size when it reads as a
+// print, else a sensible 100 mm.
+export function startingPrintSize(longest: number | null, forPrint?: boolean): number {
     if (!longest) return 100;
-    // A print template knows its size; otherwise the object's own size when it
-    // reads as a real print (an imported STL), else a sensible 100 mm.
-    if (!printScale) return defaultPrintSize(longest);
-    return Math.min(2000, Math.max(1, Math.round(longest * printScale)));
+    if (!forPrint) return defaultPrintSize(longest);
+    return Math.min(2000, Math.max(1, Math.round(longest * PRINT_MM_PER_UNIT * 10) / 10));
 }
 
 // Builds a binary STL scaled to the requested size. Slicers expect Z up and

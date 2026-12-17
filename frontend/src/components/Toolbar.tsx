@@ -30,8 +30,7 @@ import { pulse } from "../ui/keyframes";
 import { useTools, type Tool } from "../viewport/tools";
 import { lightSpot } from "../viewport/frame";
 import { useRailPopup } from "../ui/railPopup";
-import { useSettings } from "../settings/store";
-import { formatLength } from "../ui/units";
+import { formatLength, useLengthUnit } from "../ui/units";
 
 const Rail = styled.div`
     position: absolute;
@@ -354,7 +353,7 @@ function ShapePicker({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
 export function Toolbar() {
     const snapOn = useScene((s) => s.snap.enabled);
     const snapStep = useScene((s) => s.snap.translate);
-    const units = useSettings((s) => s.units);
+    const units = useLengthUnit();
     const mode = useScene((s) => s.mode);
     const transformMode = useScene((s) => s.transformMode);
     const setTransformMode = useScene((s) => s.setTransformMode);

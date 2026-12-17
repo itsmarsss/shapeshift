@@ -188,7 +188,7 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
     });
     const selectedObjects = picked.filter((id) => doc.objects.some((o) => o.id === id));
     // A scene made for printing prints whole, even with a part picked to edit.
-    const [onlySelected, setOnlySelected] = useState(selectedObjects.length > 0 && !doc.printScale);
+    const [onlySelected, setOnlySelected] = useState(selectedObjects.length > 0 && !doc.forPrint);
     // Null until a size is picked, so the start follows what's being printed.
     const [chosen, setSize] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
@@ -207,7 +207,7 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
         return { objects, extent: box.isEmpty() ? null : box.getSize(box.min.clone()) };
     }, [doc, key]);
     const longest = extent ? Math.max(extent.x, extent.y, extent.z) || 1 : 1;
-    const size = chosen ?? startingPrintSize(extent ? longest : null, doc.printScale);
+    const size = chosen ?? startingPrintSize(extent ? longest : null, doc.forPrint);
     const scale = size / longest;
     const flat = objects.some((o) => o.geometry.type === "plane");
     const solid = objects.some((o) => o.geometry.type !== "plane");

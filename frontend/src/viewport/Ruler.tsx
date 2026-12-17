@@ -3,9 +3,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Html, Line } from "@react-three/drei";
 import * as THREE from "three";
 import { X } from "@phosphor-icons/react";
-import { useSettings } from "../settings/store";
 import { usePalette } from "../settings/theme";
-import { formatLength } from "../ui/units";
+import { formatLength, useLengthUnit } from "../ui/units";
 import { useTools } from "./tools";
 
 const label: React.CSSProperties = {
@@ -92,7 +91,7 @@ function usePointerSpot(active: boolean) {
 export function Ruler() {
     const points = useTools((s) => s.ruler);
     const measuring = useTools((s) => s.tool === "ruler");
-    const units = useSettings((s) => s.units);
+    const units = useLengthUnit();
     const palette = usePalette();
     const ends = useMemo(() => points.map((p) => new THREE.Vector3(...p)), [points]);
     const spot = usePointerSpot(measuring && points.length === 1);

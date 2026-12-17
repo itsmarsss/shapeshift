@@ -7,6 +7,9 @@ test('opens the keychain from a link with its name ready to change, and prints i
   await page.goto('/edit?template=keychain')
   const name = page.getByLabel('Text', { exact: true })
   await expect(name).toHaveValue('Alex')
+  // Made for printing, so sizes read in millimetres: a 10 mm tall name.
+  await expect(page.getByText('Size (mm)')).toBeVisible()
+  await expect(page.getByLabel('Size', { exact: true })).toHaveValue('10')
   await name.fill('Robin')
   await expect.poll(countNamed(page, 'Name')).toBe(1)
 

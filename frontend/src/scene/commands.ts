@@ -23,6 +23,20 @@ export const DEFAULT_GEOMETRY: Record<Primitive, Geometry> = {
     paraboloid: { type: "paraboloid", radius: 0.5, height: 1 },
 };
 
+// New shapes in a scene made for printing start at a fifth of the usual size:
+// a 20 mm box rather than a 100 mm one, about right next to a keychain.
+export const PRINT_SHAPE_SCALE = 0.2;
+const COUNTS = new Set(["sides", "points"]);
+
+// The size a new shape starts at in this scene.
+export function newShapeGeometry(doc: Pick<SceneDoc, "forPrint">, primitive: Primitive): Geometry {
+    const geometry = structuredClone(DEFAULT_GEOMETRY[primitive]);
+    if (!doc.forPrint) return geometry;
+    const fields = geometry as unknown as Record<string, unknown>;
+    for (const [key, value] of Object.entries(fields)) if (typeof value === "number" && !COUNTS.has(key)) fields[key] = value * PRINT_SHAPE_SCALE;
+    return geometry;
+}
+
 export const DEFAULT_MATERIAL: Material = {
     color: "#c8ccd4",
     metalness: 0,
@@ -71,22 +85,32 @@ for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) SPOTS.push([x * SPOT
 SPOTS.sort((a, b) => Math.hypot(...a) - Math.hypot(...b) || b[0] - a[0] || b[1] - a[1]);
 
 // Where a new shape of this kind sits to rest on the floor at x, z.
-export function restingAt(primitive: Primitive, x: number, z: number): Vec3 {
-    return [x, restingPose(DEFAULT_GEOMETRY[primitive], 1).position[1], z];
+export function restingAt(doc: Pick<SceneDoc, "forPrint">, primitive: Primitive, x: number, z: number): Vec3 {
+    return [x, restingPose(newShapeGeometry(doc, primitive), 1).position[1], z];
+}
+
+// Whether x, z is over a part of the scene, going by its box from above.
+function overPart(o: SceneObject, x: number, z: number) {
+    const box = localBounds(o.geometry).applyMatrix4(objectMatrix(o));
+    return x > box.min.x && x < box.max.x && z > box.min.z && z < box.max.z;
 }
 
 // The free spot on the floor nearest the origin, or nearest `near` (where
 // the camera looks) when given. Spots stay on the same 1.5 m grid either way.
+// A scene made for printing uses a grid as much smaller as its new shapes
+// are, and keeps clear of every part's footprint, so a new shape doesn't land
+// on a coaster.
 export function freeSpot(doc: SceneDoc, near?: [number, number]): [number, number] {
-    let spots = SPOTS;
+    const step = doc.forPrint ? SPOT_STEP * PRINT_SHAPE_SCALE : SPOT_STEP;
+    let spots = doc.forPrint ? SPOTS.map(([x, z]): [number, number] => [x * PRINT_SHAPE_SCALE, z * PRINT_SHAPE_SCALE]) : SPOTS;
     if (near) {
-        const cx = Math.round(near[0] / SPOT_STEP) * SPOT_STEP;
-        const cz = Math.round(near[1] / SPOT_STEP) * SPOT_STEP;
+        const cx = Math.round(near[0] / step) * step;
+        const cz = Math.round(near[1] / step) * step;
         const far = ([x, z]: [number, number]) => Math.hypot(x - near[0], z - near[1]);
-        spots = SPOTS.map(([x, z]): [number, number] => [x + cx, z + cz]).sort((a, b) => far(a) - far(b) || b[0] - a[0] || b[1] - a[1]);
+        spots = spots.map(([x, z]): [number, number] => [x + cx, z + cz]).sort((a, b) => far(a) - far(b) || b[0] - a[0] || b[1] - a[1]);
     }
     const spot = spots.find(([px, pz]) =>
-        doc.objects.every((o) => Math.hypot(o.position[0] - px, o.position[2] - pz) >= SPOT_STEP * 0.8)
+        doc.objects.every((o) => Math.hypot(o.position[0] - px, o.position[2] - pz) >= step * 0.8 && !(doc.forPrint && !o.hole && overPart(o, px, pz)))
     );
     return spot ?? spots[0] ?? [0, 0];
 }
@@ -552,7 +576,7 @@ export function applyCommand(doc: SceneDoc, cmd: Command, newId: () => string): 
             return { ok: false, error: `Geometry type "${cmd.geometry.type}" does not match primitive "${cmd.primitive}"` };
         }
         const id = newId();
-        const geometry = structuredClone(cmd.geometry ?? DEFAULT_GEOMETRY[cmd.primitive]);
+        const geometry = cmd.geometry ? structuredClone(cmd.geometry) : newShapeGeometry(doc, cmd.primitive);
         const pose = restingPose(geometry, cmd.scale?.[1] ?? 1);
         if (!cmd.position) {
             const [x, z] = freeSpot(doc);
@@ -599,12 +623,14 @@ export function applyCommand(doc: SceneDoc, cmd: Command, newId: () => string): 
         doc.objects = [];
         doc.animation.tracks = [];
         doc.lights = [];
-        delete doc.printScale;
+        delete doc.forPrint;
         return { ok: true, created: [] };
     }
 
-    if (cmd.type === "printScale") {
-        doc.printScale = cmd.mm;
+    if (cmd.type === "forPrint") {
+        // Left off rather than false, so other scenes save as they were.
+        if (cmd.on) doc.forPrint = true;
+        else delete doc.forPrint;
         return { ok: true, created: [] };
     }
 
