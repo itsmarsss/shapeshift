@@ -579,6 +579,12 @@ export function applyCommand(doc: SceneDoc, cmd: Command, newId: () => string): 
         doc.objects = [];
         doc.animation.tracks = [];
         doc.lights = [];
+        delete doc.printScale;
+        return { ok: true, created: [] };
+    }
+
+    if (cmd.type === "printScale") {
+        doc.printScale = cmd.mm;
         return { ok: true, created: [] };
     }
 

@@ -1,14 +1,16 @@
 import { produce } from "immer";
 import { nanoid } from "nanoid";
 import type { Command, Keyframe, SceneDoc, Vec3 } from "@shapeshift/shared/scene/schema";
-import { applyCommand } from "./commands";
-import { emptyDoc } from "./store";
+import { applyCommand, findObject } from "./commands";
+import { emptyDoc, useScene } from "./store";
 
 export type Template = {
     id: string;
     name: string;
     blurb: string;
     commands: Command[];
+    // The part to pick once it opens, with a pointer at what to change first.
+    focus?: { object: string; hint: string };
 };
 
 // Points around a circle, as keyframes that loop smoothly.
@@ -162,6 +164,84 @@ export const TEMPLATES: Template[] = [
     { id: "water", name: "Water molecule", blurb: "H₂O with real bond angles", commands: water },
     { id: "product", name: "Product shot", blurb: "A spinning ring on a pedestal", commands: productShot },
 ];
+
+// Things to 3D print. They're built at the editor's usual size, a few units
+// across, and each unit prints as 10 mm, so the print dialog starts at a size
+// that fits in a hand: a 52 mm keychain, a 90 mm coaster. Every part rests on
+// the ground (the print bed), and raised parts sit right on top of their base.
+const PRINT_SCALE: Command = { type: "printScale", mm: 10 };
+
+// A pill-shaped tag with a ring hole at one end and a raised name.
+const keychain: Command[] = [
+    PRINT_SCALE,
+    { type: "add", primitive: "box", name: "Tag", geometry: { type: "box", width: 5.2, height: 0.3, depth: 2, radius: 1 }, position: [0, 0.15, 0], color: "#4c8bf5" },
+    // Taller than the tag, so it cuts clean through.
+    { type: "add", primitive: "cylinder", name: "Ring hole", geometry: { type: "cylinder", radiusTop: 0.3, radiusBottom: 0.3, height: 0.6 }, position: [-1.6, 0.15, 0] },
+    { type: "hole", target: "Ring hole", hole: true },
+    { type: "add", primitive: "text", name: "Name", geometry: { type: "text", text: "Alex", size: 1, height: 0.2 }, position: [0.65, 0.4, 0], color: "#ffffff" },
+    { type: "group", name: "Keychain", targets: ["Tag", "Ring hole", "Name"] },
+    { type: "environment", preset: "studio" },
+];
+
+// A sign for a door, with a hole at each end for a string or a screw.
+const doorSign: Command[] = [
+    PRINT_SCALE,
+    { type: "add", primitive: "box", name: "Board", geometry: { type: "box", width: 10, height: 0.3, depth: 3.6, radius: 0.6 }, position: [0, 0.15, 0], color: "#f4f1ea" },
+    { type: "add", primitive: "cylinder", name: "Left hole", geometry: { type: "cylinder", radiusTop: 0.2, radiusBottom: 0.2, height: 0.6 }, position: [-4.35, 0.15, 0] },
+    { type: "add", primitive: "cylinder", name: "Right hole", geometry: { type: "cylinder", radiusTop: 0.2, radiusBottom: 0.2, height: 0.6 }, position: [4.35, 0.15, 0] },
+    { type: "hole", target: "Left hole", hole: true },
+    { type: "hole", target: "Right hole", hole: true },
+    { type: "add", primitive: "text", name: "Words", geometry: { type: "text", text: "Welcome", size: 1.2, height: 0.2 }, position: [0, 0.4, 0], color: "#2f3b52" },
+    { type: "group", name: "Door sign", targets: ["Board", "Left hole", "Right hole", "Words"] },
+    { type: "environment", preset: "studio" },
+];
+
+// A rounded square with a raised ring and star on top.
+const coaster: Command[] = [
+    PRINT_SCALE,
+    { type: "add", primitive: "box", name: "Base", geometry: { type: "box", width: 9, height: 0.4, depth: 9, radius: 1.2 }, position: [0, 0.2, 0], color: "#e9d8bd" },
+    { type: "add", primitive: "tube", name: "Ring", geometry: { type: "tube", radius: 3.4, thickness: 0.3, height: 0.15 }, position: [0, 0.475, 0], color: "#c0533a" },
+    { type: "add", primitive: "star", name: "Star", geometry: { type: "star", radius: 1.8, innerRadius: 0.8, points: 5, height: 0.15 }, position: [0, 0.475, 0.2], color: "#c0533a" },
+    { type: "group", name: "Coaster", targets: ["Base", "Ring", "Star"] },
+    { type: "environment", preset: "studio" },
+];
+
+// A star with a loop on its top point. The loop overlaps the point enough to
+// hold, and its hole starts right where the point ends.
+const ornament: Command[] = [
+    PRINT_SCALE,
+    { type: "add", primitive: "star", name: "Star", geometry: { type: "star", radius: 3, innerRadius: 1.4, points: 5, height: 0.4 }, position: [0, 0.2, 0], color: "#f2c14e" },
+    { type: "add", primitive: "tube", name: "Loop", geometry: { type: "tube", radius: 0.6, thickness: 0.35, height: 0.4 }, position: [0, 0.2, -3.25], color: "#f2c14e" },
+    { type: "group", name: "Ornament", targets: ["Star", "Loop"] },
+    { type: "environment", preset: "studio" },
+];
+
+export const PRINT_TEMPLATES: Template[] = [
+    {
+        id: "keychain",
+        name: "Name keychain",
+        blurb: "Put a name on it and print it",
+        commands: keychain,
+        focus: { object: "Name", hint: "Type a name here. Make the tag wider for a long one." },
+    },
+    { id: "door-sign", name: "Door sign", blurb: "Your words, with holes to hang it", commands: doorSign, focus: { object: "Words", hint: "Type what the sign says here." } },
+    { id: "coaster", name: "Coaster", blurb: "A rounded square for under a cup", commands: coaster },
+    { id: "ornament", name: "Star ornament", blurb: "A star with a loop to hang it up", commands: ornament },
+];
+
+export const findTemplate = (id: string | null) => [...TEMPLATES, ...PRINT_TEMPLATES].find((t) => t.id === id);
+
+// Replaces the scene with a template, as one undo step so undo brings back
+// what was there. Selects the part to change first, if it has one, and
+// returns its id.
+export function applyTemplate(template: Template): string | null {
+    const { run, select } = useScene.getState();
+    run([{ type: "clear" }, ...template.commands], { select: false });
+    const focus = template.focus ? findObject(useScene.getState().doc, template.focus.object) : undefined;
+    if (!focus) return null;
+    select(focus.id);
+    return focus.id;
+}
 
 // The scene a template makes, for previews.
 export function buildTemplate(template: Template): SceneDoc {

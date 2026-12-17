@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AI_COMMANDS, Command } from "./schema";
 
 const DESCRIPTIONS: Record<(typeof AI_COMMANDS)[number], string> = {
-    add: "Add a shape. Set geometry for exact dimensions (its type must match the primitive), or scale to stretch it. Without a position it rests on the ground in the nearest free spot.",
+    add: "Add a shape. Set geometry for exact dimensions (its type must match the primitive), or scale to stretch it. Without a position it rests on the ground in the nearest free spot. A box's radius rounds its edges and corners: use it for soft, made-looking things like phones, cushions, coasters, keychains and tags.",
     remove: "Delete an object.",
     duplicate: "Copy an object, offset by `offset` (default [0.5, 0, 0.5]).",
     transform: "Set position, rotation (radians) and scale. With relative: true, position and rotation are added and scale is multiplied.",

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { Font, type FontData } from "three/examples/jsm/loaders/FontLoader.js";
 import helvetiker from "three/examples/fonts/helvetiker_regular.typeface.json";
 import type { Brush } from "three-bvh-csg";
@@ -81,6 +82,69 @@ function tube(radius: number, thickness: number, height: number) {
     return mergeGeometries([outerWall, innerWall, top, bottom])!;
 }
 
+type BoxSize = Pick<Extract<Geometry, { type: "box" }>, "width" | "height" | "depth">;
+
+// The most a box's corners can round: half its middle side. A flat plate's
+// corners then turn into half circles, and a cube becomes a ball.
+export function maxBoxRadius({ width, height, depth }: BoxSize): number {
+    return [width, height, depth].sort((a, b) => a - b)[1] / 2;
+}
+
+// How round a box's corners are, from 0 (sharp) to 1 (as round as its size
+// allows), so the inspector can offer a slider instead of a radius to work out.
+export function boxRoundness(g: Extract<Geometry, { type: "box" }>): number {
+    return Math.min(1, (g.radius ?? 0) / maxBoxRadius(g));
+}
+
+export function withBoxRoundness(g: Extract<Geometry, { type: "box" }>, roundness: number): Extract<Geometry, { type: "box" }> {
+    const { type, width, height, depth } = g;
+    if (roundness <= 0) return { type, width, height, depth };
+    return { type, width, height, depth, radius: Math.round(Math.min(1, roundness) * maxBoxRadius(g) * 1e5) / 1e5 };
+}
+
+// A box with rounded edges and corners. Every edge rounds by the radius, up to
+// half the thinnest side; past that (a coaster, a keychain), the corners of
+// the big faces keep rounding while the rim stays as round as it can be.
+// `coarse` builds fewer points, for editing points by hand.
+function roundedBox(width: number, height: number, depth: number, radius: number, coarse = false) {
+    const sizes = [width, height, depth];
+    const r = Math.min(radius, maxBoxRadius({ width, height, depth }));
+    const thin = sizes.indexOf(Math.min(...sizes));
+    const rim = Math.min(r, sizes[thin] / 2);
+    if (r - rim < 1e-6 * r) return new RoundedBoxGeometry(width, height, depth, coarse ? 2 : 5, r);
+
+    // A rounded rectangle, smaller all round, extruded across the thin side
+    // with a round bevel that grows it back out to full size. A sliver of
+    // straight wall keeps the sides from folding flat when the rim is fully round.
+    const wall = Math.max(sizes[thin] - 2 * rim, sizes[thin] * 1e-3);
+    const bevel = (sizes[thin] - wall) / 2;
+    const corner = r - bevel;
+    const [a, b] = [0, 1, 2].filter((i) => i !== thin);
+    const ha = sizes[a] / 2 - bevel;
+    const hb = sizes[b] / 2 - bevel;
+    const shape = new THREE.Shape();
+    shape.moveTo(ha, hb - corner);
+    shape.absarc(ha - corner, hb - corner, corner, 0, Math.PI / 2, false);
+    shape.absarc(-ha + corner, hb - corner, corner, Math.PI / 2, Math.PI, false);
+    shape.absarc(-ha + corner, -hb + corner, corner, Math.PI, (Math.PI * 3) / 2, false);
+    shape.absarc(ha - corner, -hb + corner, corner, (Math.PI * 3) / 2, Math.PI * 2, false);
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+        depth: wall,
+        bevelEnabled: true,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelSegments: coarse ? 2 : 4,
+        curveSegments: coarse ? 3 : 8,
+    });
+    geometry.clearGroups();
+    centered(geometry);
+    // The shape was drawn across x and y and pushed out along z: turn those
+    // onto the box's own sides.
+    if (thin === 0) geometry.rotateY(Math.PI / 2).rotateX(Math.PI / 2);
+    else if (thin === 1) geometry.rotateX(-Math.PI / 2);
+    return toCreasedNormals(geometry, Math.PI / 4);
+}
+
 function halfSphere(radius: number) {
     const dome = new THREE.SphereGeometry(radius, SEGMENTS, SEGMENTS / 4, 0, Math.PI * 2, 0, Math.PI / 2);
     const base = new THREE.CircleGeometry(radius, SEGMENTS).rotateX(Math.PI / 2);
@@ -102,7 +166,7 @@ function paraboloid(radius: number, height: number) {
 export function buildGeometry(g: Geometry): THREE.BufferGeometry {
     switch (g.type) {
         case "box":
-            return new THREE.BoxGeometry(g.width, g.height, g.depth);
+            return g.radius ? roundedBox(g.width, g.height, g.depth, g.radius) : new THREE.BoxGeometry(g.width, g.height, g.depth);
         case "sphere":
             return new THREE.SphereGeometry(g.radius, 48, 24);
         case "cylinder":
@@ -143,7 +207,7 @@ export function buildGeometry(g: Geometry): THREE.BufferGeometry {
 function buildEditGeometry(g: Exclude<Geometry, { type: "mesh" }>): THREE.BufferGeometry {
     switch (g.type) {
         case "box":
-            return new THREE.BoxGeometry(g.width, g.height, g.depth);
+            return g.radius ? roundedBox(g.width, g.height, g.depth, g.radius, true) : new THREE.BoxGeometry(g.width, g.height, g.depth);
         case "sphere":
             return new THREE.SphereGeometry(g.radius, 16, 10);
         case "cylinder":

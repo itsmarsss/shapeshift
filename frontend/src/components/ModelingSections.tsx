@@ -6,6 +6,8 @@ import { alignSelection, dropSelection, mirrorSelection, setSelectionHole } from
 import { UNIT_SCALE, useSettings } from "../settings/store";
 import { Button, FieldLabel, IconButton, Segment, Segmented } from "./ui";
 import { NumberInput, TextField } from "./NumberInput";
+import { Slider } from "./Slider";
+import { boxRoundness, withBoxRoundness } from "../scene/geometry";
 
 type Field = { key: string; label: string; kind: "length" | "count" | "text"; min?: number; max?: number };
 
@@ -45,6 +47,10 @@ const Sub = styled.label<{ $wide?: boolean }>`
     grid-column: ${(p) => (p.$wide ? "1 / -1" : "auto")};
 `;
 
+const Roundness = styled.div`
+    margin-top: 8px;
+`;
+
 export function ShapeSection({ object }: { object: SceneObject }) {
     const run = useScene((s) => s.run);
     const endCoalesce = useScene((s) => s.endCoalesce);
@@ -66,6 +72,7 @@ export function ShapeSection({ object }: { object: SceneObject }) {
                         {f.kind === "text" ? (
                             <TextField
                                 aria-label={f.label}
+                                data-guide={`shape-${f.key}`}
                                 value={String(values[f.key])}
                                 maxLength={100}
                                 onChange={(text) => set(f.key, text)}
@@ -94,6 +101,18 @@ export function ShapeSection({ object }: { object: SceneObject }) {
                     </Sub>
                 ))}
             </Fields>
+            {g.type === "box" && (
+                <Roundness>
+                    <Slider
+                        wide
+                        label="Corner roundness"
+                        title="Rounds the edges and corners. A flat plate gets round corners, like a coaster."
+                        value={boxRoundness(g)}
+                        onChange={(v) => run({ type: "geometry", target: object.id, geometry: withBoxRoundness(g, v) }, { coalesce: `shape:${object.id}` })}
+                        onCommit={endCoalesce}
+                    />
+                </Roundness>
+            )}
         </div>
     );
 }

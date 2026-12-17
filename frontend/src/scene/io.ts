@@ -146,6 +146,14 @@ export function printableBounds(doc: SceneDoc, ids: string[] = []) {
     return { objects, box: boundsIn(objects) };
 }
 
+// The size the print dialog starts at, in millimetres for the longest side. A
+// scene made for printing (like the keychain template) says how big it is;
+// anything else starts at a medium size.
+export function startingPrintSize(longest: number | null, printScale?: number): number {
+    if (!printScale || !longest) return 100;
+    return Math.min(2000, Math.max(1, Math.round(longest * printScale)));
+}
+
 // Builds a binary STL scaled to the requested size. Slicers expect Z up and
 // millimetres, and the model resting on the bed, so it's turned and moved to fit.
 export async function stlBuffer(doc: SceneDoc, { size, ids }: PrintOptions): Promise<DataView> {

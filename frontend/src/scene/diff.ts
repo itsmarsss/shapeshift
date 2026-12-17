@@ -10,12 +10,14 @@ export type DocDiff = {
     lights: EntityChange<Light>[];
     environment?: { before: Environment; after: Environment };
     animation?: { before: Animation; after: Animation };
+    // Missing on a side means the scene had none.
+    printScale?: { before?: number; after?: number };
 };
 
 export const emptyDiff = (): DocDiff => ({ objects: [], lights: [] });
 
 export function isEmptyDiff(d: DocDiff) {
-    return d.objects.length === 0 && d.lights.length === 0 && !d.environment && !d.animation;
+    return d.objects.length === 0 && d.lights.length === 0 && !d.environment && !d.animation && !d.printScale;
 }
 
 function diffList<T extends { id: string }>(prev: T[], next: T[]): EntityChange<T>[] {
@@ -39,6 +41,7 @@ export function diffDocs(prev: SceneDoc, next: SceneDoc): DocDiff {
         lights: diffList(prev.lights, next.lights),
         ...(prev.environment !== next.environment ? { environment: { before: prev.environment, after: next.environment } } : {}),
         ...(prev.animation !== next.animation ? { animation: { before: prev.animation, after: next.animation } } : {}),
+        ...(prev.printScale !== next.printScale ? { printScale: { before: prev.printScale, after: next.printScale } } : {}),
     };
 }
 
@@ -66,13 +69,19 @@ function applyList<T extends { id: string }>(list: T[], changes: EntityChange<T>
 // Sets every changed entity to its `before` or `after` state.
 export function applyDiff(doc: SceneDoc, diff: DocDiff, side: "before" | "after"): SceneDoc {
     if (isEmptyDiff(diff)) return doc;
-    return {
+    const next: SceneDoc = {
         ...doc,
         objects: applyList(doc.objects, diff.objects, side),
         lights: applyList(doc.lights, diff.lights, side),
         ...(diff.environment ? { environment: diff.environment[side] } : {}),
         ...(diff.animation ? { animation: diff.animation[side] } : {}),
     };
+    if (diff.printScale) {
+        const scale = diff.printScale[side];
+        if (scale === undefined) delete next.printScale;
+        else next.printScale = scale;
+    }
+    return next;
 }
 
 function mergeList<T>(a: EntityChange<T>[], b: EntityChange<T>[]): EntityChange<T>[] {
@@ -91,10 +100,12 @@ export function mergeDiffs(a: DocDiff, b: DocDiff): DocDiff {
     const environment =
         a.environment && b.environment ? { before: a.environment.before, after: b.environment.after } : (a.environment ?? b.environment);
     const animation = a.animation && b.animation ? { before: a.animation.before, after: b.animation.after } : (a.animation ?? b.animation);
+    const printScale = a.printScale && b.printScale ? { before: a.printScale.before, after: b.printScale.after } : (a.printScale ?? b.printScale);
     return {
         objects: mergeList(a.objects, b.objects),
         lights: mergeList(a.lights, b.lights),
         ...(environment && environment.before !== environment.after ? { environment } : {}),
         ...(animation && animation.before !== animation.after ? { animation } : {}),
+        ...(printScale && printScale.before !== printScale.after ? { printScale } : {}),
     };
 }

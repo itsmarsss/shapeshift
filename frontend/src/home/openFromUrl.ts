@@ -1,9 +1,9 @@
 import { useScene } from "../scene/store";
-import { TEMPLATES } from "../scene/templates";
+import { findTemplate } from "../scene/templates";
 import { useAccount } from "../account/store";
 import { frameScene } from "../viewport/frame";
-import { track } from "../telemetry";
 import { useUI } from "../ui/store";
+import { openTemplate } from "../ui/openTemplate";
 
 // Acts on a link from the scene gallery: a saved scene, a template or a blank
 // scene, and optionally something to ask the assistant for. Each is a normal
@@ -19,7 +19,7 @@ export function openFromUrl() {
         void import("../assistant/store").then(({ useAssistant }) => useAssistant.getState().send(ask));
     }
     const scene = url.searchParams.get("scene");
-    const template = TEMPLATES.find((t) => t.id === url.searchParams.get("template"));
+    const template = findTemplate(url.searchParams.get("template"));
     const blank = url.searchParams.has("new");
     if (!scene && !template && !blank) return;
 
@@ -38,9 +38,7 @@ export function openFromUrl() {
     // Not the saved scene any more, so changes mustn't autosave over it.
     useAccount.getState().unlink();
     if (template) {
-        track("template_used", template.id);
-        run([{ type: "clear" }, ...template.commands], { select: false });
-        frameScene();
+        openTemplate(template);
     } else if (useScene.getState().doc.objects.length || useScene.getState().doc.lights.length) {
         run({ type: "clear" });
     }

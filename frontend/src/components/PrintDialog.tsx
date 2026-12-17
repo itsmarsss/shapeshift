@@ -3,7 +3,7 @@ import styled from "styled-components";
 import { DownloadSimple } from "@phosphor-icons/react";
 import { Dialog } from "../account/Dialog";
 import { useScene } from "../scene/store";
-import { exportSTL, printableBounds } from "../scene/io";
+import { exportSTL, printableBounds, startingPrintSize } from "../scene/io";
 import { Button, FieldLabel, Input, Segment, Segmented } from "./ui";
 
 const Section = styled.div`
@@ -73,8 +73,10 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
     const doc = useScene((s) => s.doc);
     const selectedIds = useScene((s) => s.selectedIds);
     const selectedObjects = selectedIds.filter((id) => doc.objects.some((o) => o.id === id));
-    const [onlySelected, setOnlySelected] = useState(selectedObjects.length > 0);
-    const [size, setSize] = useState(100);
+    // A scene made for printing prints whole, even with a part picked to edit.
+    const [onlySelected, setOnlySelected] = useState(selectedObjects.length > 0 && !doc.printScale);
+    // Null until a size is picked, so the start follows what's being printed.
+    const [chosen, setSize] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
 
     const ids = onlySelected ? selectedObjects : [];
@@ -84,6 +86,7 @@ export function PrintDialog({ onClose }: { onClose: () => void }) {
         return { objects, extent: box.isEmpty() ? null : box.getSize(box.min.clone()) };
     }, [doc, key]);
     const longest = extent ? Math.max(extent.x, extent.y, extent.z) || 1 : 1;
+    const size = chosen ?? startingPrintSize(extent ? longest : null, doc.printScale);
     const scale = size / longest;
     const flat = objects.some((o) => o.geometry.type === "plane");
     const valid = objects.length > 0 && size >= 1 && size <= 2000;
